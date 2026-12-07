@@ -1,0 +1,115 @@
+/* tools.css — pomodoro card base, workspace tool widgets (notes, todos, dev tools) */
+  /* Workspace refresh: visible launcher grid + distinct focus timer */
+  .pomodoro-card { display:block; margin:0 0 22px; padding:20px 22px; border:1px solid color-mix(in srgb,var(--warning) 34%,transparent); border-radius:16px; background:linear-gradient(120deg, color-mix(in srgb,var(--warning) 10%,transparent), var(--bg-card) 58%); box-shadow:var(--shadow); }
+  .pomo-heading,.workspace-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:14px; }
+  .pomo-heading h2,.workspace-heading h2 { font-size:1.18rem; letter-spacing:-.02em; }
+  .pomo-heading p,.workspace-heading p { color:var(--text-muted); font-size:.84rem; margin-top:3px; }
+  .pomo-eyebrow { color:var(--accent); font-size:.68rem; font-weight:800; letter-spacing:.13em; margin-bottom:3px; }
+  .pomo-clock-badge,.workspace-count { padding:7px 11px; border:1px solid var(--border-strong); border-radius:999px; color:var(--text-muted); font-size:.78rem; white-space:nowrap; }
+  .pomo-body .dev-controls { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .pomo-body label { display:flex; align-items:center; gap:6px; font-size:.82rem; color:var(--text-muted); }
+  .pomo-body input { background:var(--bg-input); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:6px; }
+  #pomoDisplay { margin:12px 0 4px; font-size:clamp(2rem,5vw,3rem)!important; letter-spacing:-.04em; }
+  @media(max-width:600px){ .pomo-heading,.workspace-heading{align-items:flex-start;flex-direction:column;} .pomo-clock-badge,.workspace-count{display:none;} }
+
+
+  .ws-panel { display: none; }
+  .ws-panel.active { display: block; }
+
+  .ws-textarea {
+    width: 100%;
+    min-height: 110px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--text);
+    resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.84rem;
+  }
+
+  .diff-add { color:var(--success); background:color-mix(in srgb,var(--success) 12%,transparent); }
+  .diff-del { color:var(--danger); background:color-mix(in srgb,var(--danger) 12%,transparent); }
+  .diff-same { color:var(--text-muted); }
+  .dev-output { overflow-wrap:anywhere; }
+  .todo-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .todo-input-row input {
+    flex: 1;
+    padding: 8px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+  }
+
+  .todo-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .todo-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+  }
+
+  .todo-item label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    flex: 1;
+    font-size: 0.86rem;
+  }
+
+  .todo-item.done span {
+    text-decoration: line-through;
+    color: var(--text-dim);
+  }
+
+  .dev-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 760px) {
+    .dev-grid { grid-template-columns: 1fr; }
+  }
+
+  .dev-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0;
+  }
+
+  .dev-output {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    word-break: break-all;
+    min-height: 76px;
+    max-height: 210px;
+    overflow-y: auto;
+  }
+
