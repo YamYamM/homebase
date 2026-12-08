@@ -7,12 +7,18 @@
     /** Subscribe to a topic. Returns an unsubscribe function. */
     on(topic, handler) {
       if (!listeners.has(topic)) listeners.set(topic, new Set());
-      listeners.get(topic).add(handler);
-      return () => listeners.get(topic).delete(handler);
+      const bucket = listeners.get(topic);
+      bucket.add(handler);
+      return () => {
+        bucket.delete(handler);
+        if (bucket.size === 0) listeners.delete(topic);
+      };
     },
 
     emit(topic, payload) {
-      (listeners.get(topic) || []).forEach(handler => {
+      const bucket = listeners.get(topic);
+      if (!bucket || bucket.size === 0) return;
+      [...bucket].forEach(handler => {
         try { handler(payload); } catch (err) { console.error(`[events] handler for "${topic}" failed`, err); }
       });
     }

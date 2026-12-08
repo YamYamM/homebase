@@ -11,11 +11,14 @@
 (function () {
   const HB = (window.HB = window.HB || {});
   const features = [];
+  let started = false;
 
   HB.app = {
     register(name, init) { features.push({ name, init }); },
 
     async start() {
+      if (started) return;
+      started = true;
       features.forEach(({ name, init }) => {
         try { init(); } catch (err) { console.error(`[app] feature "${name}" failed to init`, err); }
       });

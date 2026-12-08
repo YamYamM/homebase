@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="midnight" data-pattern="grid" data-density="cozy">
+<html lang="en" data-theme="midnight" data-density="cozy">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -120,7 +120,7 @@
     </div>
   </div>
 
-  <nav class="category-bar" id="categoryBar"></nav>
+  <nav class="category-bar" id="categoryBar" aria-label="Categories"></nav>
 
   <main id="gridContainer"></main>
 </div>
@@ -141,16 +141,16 @@
 </div>
 
 <!-- Add / Edit Shortcut Modal -->
-<div class="modal-backdrop" id="shortcutModal" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
+<div class="modal-backdrop" id="shortcutModal" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle" aria-hidden="true">
   <div class="modal">
     <div class="modal-header">
       <h2 id="shortcutModalTitle">Add Shortcut</h2>
-      <button class="icon-btn" id="closeShortcutModal">✕</button>
+      <button type="button" class="icon-btn" id="closeShortcutModal" aria-label="Close">✕</button>
     </div>
 
     <div class="preview-strip">
       <div class="preview-left">
-        <div class="card-icon" id="modalIconPreview" style="background:#38bdf8;color:#06131f;">GH</div>
+        <div class="card-icon" id="modalIconPreview" style="background:var(--accent);color:var(--accent-fg);">GH</div>
         <div>
           <div style="font-weight:600;font-size:0.88rem;" id="modalPreviewTitle">New Shortcut</div>
           <div class="status-text" id="iconFetchStatus">Enter a URL to auto-fetch website icon</div>
@@ -165,23 +165,23 @@
     <form id="shortcutForm">
       <input type="hidden" id="editShortcutId" />
       <div class="form-group">
-        <label>URL *</label>
+        <label for="scUrl">URL *</label>
         <input type="text" class="form-control" id="scUrl" placeholder="https://github.com" required />
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>Title *</label>
+          <label for="scTitle">Title *</label>
           <input type="text" class="form-control" id="scTitle" placeholder="GitHub" required />
         </div>
         <div class="form-group">
-          <label>Category</label>
+          <label for="scCategory">Category</label>
           <select class="form-control" id="scCategory"></select>
         </div>
       </div>
 
       <div class="form-group" id="inlineNewCatGroup" style="display:none;">
-        <label>New Category Name</label>
+        <label for="inlineNewCatName">New Category Name</label>
         <div style="display:flex;gap:8px;">
           <input type="text" class="form-control" id="inlineNewCatName" placeholder="e.g. Cloud" />
           <button type="button" class="btn btn-primary btn-sm" id="btnCreateInlineCat">Create</button>
@@ -190,11 +190,11 @@
 
       <div class="form-row">
         <div class="form-group">
-          <label>Description (optional)</label>
+          <label for="scDesc">Description (optional)</label>
           <input type="text" class="form-control" id="scDesc" placeholder="Repositories & Actions" />
         </div>
         <div class="form-group">
-          <label>Open Behavior</label>
+          <label for="scTarget">Open Behavior</label>
           <select class="form-control" id="scTarget">
             <option value="default">Global Default</option>
             <option value="_self">Same Tab</option>
@@ -210,13 +210,13 @@
         </summary>
         <div class="accordion-body">
           <div class="form-group">
-            <label>Custom Emoji or Short Badge Text</label>
+            <label for="scEmoji">Custom Emoji or Short Badge Text</label>
             <input type="text" class="form-control" id="scEmoji" placeholder="Leave blank for cached favicon or monogram" maxlength="8" />
             <div class="emoji-grid" id="emojiQuickPicks"></div>
           </div>
 
           <div class="form-group">
-            <label>Upload Local Icon Image</label>
+            <label for="scUploadIcon">Upload Local Icon Image</label>
             <input type="file" id="scUploadIcon" accept="image/*" class="form-control" />
           </div>
 
@@ -236,7 +236,7 @@
 </div>
 
 <!-- Manage Boards Modal -->
-<div class="modal-backdrop" id="boardModal" role="dialog" aria-modal="true" aria-labelledby="boardModalTitle">
+<div class="modal-backdrop" id="boardModal" role="dialog" aria-modal="true" aria-labelledby="boardModalTitle" aria-hidden="true">
   <div class="modal">
     <div class="modal-header">
       <h2 id="boardModalTitle">Manage Boards</h2>
@@ -260,7 +260,7 @@
 </div>
 
 <!-- Manage Categories Modal -->
-<div class="modal-backdrop" id="categoryModal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+<div class="modal-backdrop" id="categoryModal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle" aria-hidden="true">
   <div class="modal">
     <div class="modal-header">
       <h2 id="categoryModalTitle">Manage Categories</h2>
@@ -284,7 +284,7 @@
 </div>
 
 <!-- In-app Confirm / Choice Modal (replaces native confirm/alert) -->
-<div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+<div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" aria-hidden="true">
   <div class="modal modal-sm">
     <div class="modal-header">
       <h2 id="confirmModalTitle">Confirm</h2>
@@ -296,7 +296,7 @@
 </div>
 
 <!-- Command Palette Modal (Cmd/Ctrl+K) -->
-<div class="modal-backdrop" id="commandPaletteModal" role="dialog" aria-modal="true" aria-label="Command Palette">
+<div class="modal-backdrop" id="commandPaletteModal" role="dialog" aria-modal="true" aria-label="Command Palette" aria-hidden="true">
   <div class="modal cmd-modal">
     <div class="cmd-input-wrap">
       <span class="cmd-icon" aria-hidden="true">⌘</span>
@@ -314,8 +314,10 @@
 
 <!-- Classic scripts (not ES modules) so the page works straight from disk. Order matters: core -> tools -> features -> main. -->
 <script src="js/core/constants.js"></script>
+<script src="js/core/date.js"></script>
 <script src="js/core/events.js"></script>
 <script src="js/core/dom.js"></script>
+<script src="js/core/ui.js"></script>
 <script src="js/core/url.js"></script>
 <script src="js/core/encoding.js"></script>
 <script src="js/core/storage.js"></script>
@@ -326,8 +328,11 @@
 <script src="js/tools/registry.js"></script>
 <script src="js/tools/notes/model.js"></script>
 <script src="js/tools/notes/markdown.js"></script>
+<script src="js/tools/notes/toolbar.js"></script>
 <script src="js/tools/notes.js"></script>
 <script src="js/tools/todos/model.js"></script>
+<script src="js/tools/todos/drawer.js"></script>
+<script src="js/tools/todos/calendar.js"></script>
 <script src="js/tools/todos.js"></script>
 <script src="js/tools/pomodoro/model.js"></script>
 <script src="js/tools/pomodoro.js"></script>
@@ -349,9 +354,12 @@
 <script src="js/features/sidebar.js"></script>
 <script src="js/features/pomodoro/engine.js"></script>
 <script src="js/features/pomodoro/sounds.js"></script>
+<script src="js/features/pomodoro/controller.js"></script>
 <script src="js/features/pomodoro/view.js"></script>
 <script src="js/features/toolbar.js"></script>
+<script src="js/features/boards.js"></script>
 <script src="js/features/categories.js"></script>
+<script src="js/features/search.js"></script>
 <script src="js/features/shortcutGrid.js"></script>
 <script src="js/features/shortcutModal.js"></script>
 <script src="js/features/backup.js"></script>

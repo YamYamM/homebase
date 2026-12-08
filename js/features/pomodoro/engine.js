@@ -2,22 +2,32 @@
  * pomodoro/engine.js — the Pomodoro timer as a small state machine. No DOM, no storage.
  *
  *   const engine = HB.pomodoro.createEngine({ getConfig, mode, cycleCompleted });
- *   engine.on('change', fn)          any state change (tick, start, pause, reset…)
+ *   engine.on('tick', fn)            1-second countdown tick only
+ *   engine.on('state', fn)           lifecycle/mode/task change (start, pause, reset, phase, sync, restore)
+ *   engine.on('change', fn)          any state or tick change
  *   engine.on('focusRecorded', fn)   a focus session finished: receives the session record
  *   engine.on('phase', fn)           a phase finished: receives { completedMode, mode, message, title, kind }
  *
  * getConfig() must return { focus, break, longBreak, longEvery } (minutes / count).
  */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const MODE = HB.constants.POMO_MODE;
 
   HB.pomodoro = HB.pomodoro || {};
 
   HB.pomodoro.createEngine = function createEngine({ getConfig, mode = MODE.FOCUS, cycleCompleted = 0 }) {
     const listeners = {};
-    const on = (event, fn) => { (listeners[event] = listeners[event] || []).push(fn); };
-    const emit = (event, payload) => (listeners[event] || []).forEach(fn => fn(payload));
+    const on = (event, fn) => {
+      if (!listeners[event]) listeners[event] = new Set();
+      listeners[event].add(fn);
+      return () => listeners[event].delete(fn);
+    };
+    const emit = (event, payload) => {
+      const bucket = listeners[event];
+      if (!bucket) return;
+      [...bucket].forEach(fn => fn(payload));
+    };
 
     let currentMode = Object.values(MODE).includes(mode) ? mode : MODE.FOCUS;
     let cycle = Math.max(0, Number(cycleCompleted) || 0);
@@ -34,6 +44,11 @@
 
     function stopTimer() { clearInterval(timer); timer = null; }
 
+    function emitState() {
+      emit('state');
+      emit('change');
+    }
+
     function start(task = null) {
       if (timer) return;
       if (currentMode === MODE.FOCUS && !focusStartedAt) {
@@ -42,10 +57,10 @@
         activeTask = task;
       }
       timer = setInterval(tick, 1000);
-      emit('change');
+      emitState();
     }
 
-    function pause() { stopTimer(); emit('change'); }
+    function pause() { stopTimer(); emitState(); }
 
     function reset() {
       stopTimer();
@@ -54,13 +69,13 @@
       sessionSeconds = 0;
       activeTask = null;
       remaining = durationSeconds(MODE.FOCUS);
-      emit('change');
+      emitState();
     }
 
     /** Call after the user edits durations: an idle timer picks up the new length. */
     function syncDuration() {
       if (!timer && !focusStartedAt) remaining = durationSeconds(currentMode);
-      emit('change');
+      emitState();
     }
 
     /** Restore engine state after a full backup import. */
@@ -72,12 +87,16 @@
       sessionSeconds = 0;
       activeTask = null;
       remaining = durationSeconds(currentMode);
-      emit('change');
+      emitState();
     }
 
     function tick() {
       remaining = Math.max(0, remaining - 1);
-      if (remaining > 0) return emit('change');
+      if (remaining > 0) {
+        emit('tick');
+        emit('change');
+        return;
+      }
 
       stopTimer();
       const completedMode = currentMode;
@@ -112,7 +131,7 @@
 
       remaining = durationSeconds(currentMode);
       emit('phase', { completedMode, mode: currentMode, message, title, kind });
-      emit('change');
+      emitState();
     }
 
     return {

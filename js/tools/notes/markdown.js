@@ -9,9 +9,9 @@
 
   function isSafeHref(raw) {
     const trimmed = String(raw || '').trim();
-    if (!trimmed) return false;
+    if (!trimmed || !/^(https?:|mailto:)/i.test(trimmed)) return false;
     try {
-      const parsed = new URL(trimmed, 'https://example.invalid');
+      const parsed = new URL(trimmed);
       return ['http:', 'https:', 'mailto:'].includes(parsed.protocol);
     } catch {
       return false;
@@ -241,7 +241,7 @@
           i += 1;
         }
         const bq = h('blockquote', { className: 'notes-md-quote' });
-        bq.appendChild(renderMarkdown(quoteLines.join('\n'), opts));
+        bq.appendChild(renderMarkdown(quoteLines.join('\n'), { ...opts, inBlockquote: true }));
         frag.appendChild(bq);
         continue;
       }
@@ -260,7 +260,8 @@
               type: 'checkbox',
               className: 'notes-task-check',
               checked,
-              onchange: e => onToggleTask?.(lineIdx, e.target.checked)
+              disabled: !!opts.inBlockquote,
+              onchange: opts.inBlockquote ? undefined : (e => onToggleTask?.(lineIdx, e.target.checked))
             });
             const li = h('li', {
               className: `notes-task-item${checked ? ' is-done' : ''}`,

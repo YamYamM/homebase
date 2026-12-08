@@ -66,7 +66,7 @@
   async function play(name, volume, fallback) {
     const ctx = unlock();
     if (!ctx) return 'This browser does not support Web Audio alarms.';
-    const pattern = PATTERNS[name] || PATTERNS[fallback];
+    const pattern = PATTERNS[name] || PATTERNS[fallback] || PATTERNS.triad;
     try {
       if (ctx.state === 'suspended') await ctx.resume();
       schedule(ctx, pattern, volume);

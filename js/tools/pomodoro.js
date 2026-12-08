@@ -1,16 +1,16 @@
 /* Focus & History workspace tool — Pomodoro KPIs, trend charts, 12-week heatmap, hourly rhythm, task breakdown, and session log. */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { h, clear, toast, download, dialog, clamp } = HB.dom;
   const M = HB.pomodoroModel;
 
   const PALETTE = [
-    'var(--accent)',
-    'var(--success)',
-    'var(--warning)',
-    '#a78bfa',
-    '#f472b6',
-    '#38bdf8'
+    'var(--chart-1)',
+    'var(--chart-2)',
+    'var(--chart-3)',
+    'var(--chart-4)',
+    'var(--chart-5)',
+    'var(--chart-6)'
   ];
 
   HB.tools.register({
@@ -417,6 +417,10 @@
       /* ---------------- Render ---------------- */
 
       function render() {
+        const activeSearch = document.activeElement?.classList?.contains('pomo-history-search');
+        const selStart = activeSearch ? document.activeElement.selectionStart : null;
+        const selEnd = activeSearch ? document.activeElement.selectionEnd : null;
+
         const history = historyOf();
         const todos = todosOf();
         clear(wrap);
@@ -442,18 +446,24 @@
           buildTaskCard(history, todos)
         ));
         wrap.appendChild(buildHistoryCard(history));
+
+        if (activeSearch) {
+          const nextSearch = wrap.querySelector('.pomo-history-search');
+          if (nextSearch) {
+            nextSearch.focus();
+            if (selStart !== null) nextSearch.setSelectionRange(selStart, selEnd);
+          }
+        }
       }
 
       render();
 
       const unsubPomo = store.on('pomo', render);
       const unsubTodos = store.on('todos', render);
-      const unsubReplaced = events.on('store:replaced', render);
 
       return () => {
         if (typeof unsubPomo === 'function') unsubPomo();
         if (typeof unsubTodos === 'function') unsubTodos();
-        if (typeof unsubReplaced === 'function') unsubReplaced();
       };
     }
   });

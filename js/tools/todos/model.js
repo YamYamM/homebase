@@ -4,6 +4,7 @@
  */
 (function () {
   const HB = (window.HB = window.HB || {});
+  const { pad2, formatISODate, todayISO, parseISODate } = HB.date;
 
   const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -19,26 +20,6 @@
     fri: 5, friday: 5,
     sat: 6, saturday: 6
   };
-
-  function pad2(n) {
-    return String(n).padStart(2, '0');
-  }
-
-  function formatISODate(date) {
-    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-  }
-
-  function todayISO(now = new Date()) {
-    return formatISODate(now);
-  }
-
-  function parseISODate(iso) {
-    if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-    const [y, m, d] = iso.split('-').map(Number);
-    const dt = new Date(y, m - 1, d);
-    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
-    return dt;
-  }
 
   function addDaysISO(iso, days) {
     const dt = parseISODate(iso);

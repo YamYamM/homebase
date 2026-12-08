@@ -3,7 +3,7 @@
  * and owns sidebar collapse. Tools never touch this file; they only register themselves.
  */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { h, byId, $$ } = HB.dom;
 
   /* ---------------- Mounting tools ---------------- */
@@ -18,6 +18,7 @@
       dom: HB.dom,
       setBadge(text) {
         const item = navItems.get(tool.id);
+        if (!item) return;
         let badge = item.querySelector('.sidebar-nav-count');
         if (!badge) badge = item.appendChild(h('span', { class: 'sidebar-nav-count' }));
         badge.textContent = text;
@@ -34,7 +35,7 @@
     return item;
   }
 
-  function buildGroup(group) {
+  function buildGroup(group, panelTools) {
     const toggle = h('button', {
       class: 'sidebar-group-toggle', type: 'button', dataset: { group: group.id }, 'aria-expanded': String(group.open),
       onclick: () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'))
@@ -45,7 +46,7 @@
     );
     return h('div', { class: 'sidebar-group' },
       toggle,
-      h('div', { class: 'sidebar-group-items' }, HB.tools.inGroup(group.id).map(buildNavItem))
+      h('div', { class: 'sidebar-group-items' }, panelTools.map(buildNavItem))
     );
   }
 
@@ -64,19 +65,17 @@
   function mountTools() {
     const nav = byId('toolNav');
     HB.tools.groups().forEach(group => {
-      if (group.id === 'productivity') return;
-      if (HB.tools.inGroup(group.id).length) nav.appendChild(buildGroup(group));
+      const panelTools = HB.tools.inGroup(group.id).filter(t => t.surface !== 'tab');
+      if (panelTools.length) nav.appendChild(buildGroup(group, panelTools));
     });
     HB.tools.list().forEach(tool => {
-      if (!TAB_TOOLS.has(tool.id)) mountPanel(tool);
+      if (tool.surface !== 'tab') mountPanel(tool);
     });
   }
 
   /* ---------------- Tool panel ---------------- */
 
   const backdrop = () => byId('toolPanelBackdrop');
-
-  const TAB_TOOLS = new Set(['notes', 'todos', 'pomodoro']);
 
   function syncNavActive(modalToolId = null) {
     navItems.forEach((item, itemId) => {
@@ -85,13 +84,13 @@
   }
 
   function openTool(id) {
-    if (TAB_TOOLS.has(id)) {
+    const tool = HB.tools.get(id);
+    if (!tool) return;
+    if (tool.surface === 'tab') {
       if (isToolOpen()) closeTool();
       HB.store.setActiveTab(id);
       return;
     }
-    const tool = HB.tools.get(id);
-    if (!tool) return;
     $$('.ws-panel').forEach(panel => panel.classList.toggle('active', panel.id === 'ws-' + id));
     syncNavActive(id);
     byId('toolPanelTitle').textContent = tool.title;
@@ -108,26 +107,31 @@
     syncNavActive();
   }
 
-  const isToolOpen = () => backdrop().classList.contains('open');
+  const isToolOpen = () => !!backdrop()?.classList.contains('open');
 
   /* ---------------- Collapse ---------------- */
 
   function setCollapsed(collapsed) {
-    byId('appShell').classList.toggle('sidebar-collapsed', collapsed);
+    byId('appShell')?.classList.toggle('sidebar-collapsed', collapsed);
     const button = byId('btnCollapseSidebar');
-    button.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
-    button.querySelector('.collapse-glyph').textContent = collapsed ? '»' : '«';
-    button.querySelector('.sidebar-footer-label').textContent = collapsed ? 'Expand' : 'Collapse sidebar';
-    byId('pomodoroStandalone').setAttribute('aria-label', collapsed ? 'Pomodoro icon. Activate to expand sidebar.' : 'Pomodoro timer');
+    if (button) {
+      button.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      const glyph = button.querySelector('.collapse-glyph');
+      const label = button.querySelector('.sidebar-footer-label');
+      if (glyph) glyph.textContent = collapsed ? '»' : '«';
+      if (label) label.textContent = collapsed ? 'Expand' : 'Collapse sidebar';
+    }
+    HB.events.emit('sidebar:collapsed', collapsed);
   }
 
   function init() {
     mountTools();
-    byId('closeToolPanel').onclick = closeTool;
-    backdrop().addEventListener('click', e => { if (e.target === backdrop()) closeTool(); });
-    byId('btnCollapseSidebar').onclick = () => setCollapsed(!byId('appShell').classList.contains('sidebar-collapsed'));
-    // The Pomodoro widget renders its own collapsed-state button, so listen by delegation.
-    byId('appSidebar').addEventListener('click', e => { if (e.target.closest('#pomoCollapsedToggle')) setCollapsed(false); });
+    const closeBtn = byId('closeToolPanel');
+    if (closeBtn) closeBtn.onclick = closeTool;
+    backdrop()?.addEventListener('click', e => { if (e.target === backdrop()) closeTool(); });
+    const collapseBtn = byId('btnCollapseSidebar');
+    if (collapseBtn) collapseBtn.onclick = () => setCollapsed(!byId('appShell').classList.contains('sidebar-collapsed'));
+    byId('appSidebar')?.addEventListener('click', e => { if (e.target.closest('#pomoCollapsedToggle')) setCollapsed(false); });
   }
 
   HB.sidebar = { openTool, closeTool, isToolOpen, setCollapsed };

@@ -52,6 +52,13 @@
     POMO_MODE: { FOCUS: 'Focus', BREAK: 'Break', LONG_BREAK: 'Long Break' },
     POMO_HISTORY_LIMIT: 500,
     UTILITY_TABS: ['notes', 'todos', 'pomodoro'],
+    THEMES: ['midnight', 'paper', 'nord', 'oled'],
+    PATTERNS: ['grid', 'dots', 'mesh', 'solid'],
+    DENSITIES: ['cozy', 'compact', 'spacious'],
+    TODO_VIEWS: ['today', 'active', 'upcoming', 'all', 'calendar'],
+    TODO_SORTS: ['manual', 'priority', 'dueDate', 'created'],
+    NOTES_VIEWS: ['all', 'pinned', 'daily'],
+    NOTES_SORTS: ['updated', 'created', 'title'],
 
     TODO_PRIORITIES: {
       1: { value: 1, label: 'P1 · High', short: 'P1', cls: 'p1' },

@@ -3,7 +3,7 @@
   html, body { min-height:100%; }
   .app-shell { display:grid; grid-template-columns:286px minmax(0,1fr); min-height:100vh; }
   .sidebar {
-    position:sticky; top:0; height:100vh; overflow:hidden; z-index:20;
+    position:sticky; top:0; height:100vh; overflow:hidden; z-index:var(--z-sidebar);
     display:flex; flex-direction:column; padding:0 14px;
     background:var(--bg-card); border-right:1px solid var(--border);
     box-shadow:8px 0 28px rgba(0,0,0,.12); min-width:0;
@@ -20,7 +20,7 @@
   .sidebar-pomodoro .pomo-heading h2 { font-size:.96rem; }
   .sidebar-pomodoro .pomo-eyebrow { font-size:.6rem; margin-bottom:2px; }
   .sidebar-pomodoro .pomo-clock-badge { font-size:.65rem; padding:4px 7px; }
-  .sidebar-pomodoro #pomoDisplay { margin:5px 0 8px; font-size:1.75rem!important; line-height:1.2; }
+  .sidebar-pomodoro #pomoDisplay { margin:5px 0 8px; font-size:1.75rem; line-height:1.2; text-align:center; font-weight:700; }
   .pomo-task-row { display:flex; flex-direction:column; gap:4px; margin:8px 0 9px; }
   .pomo-task-row label { color:var(--text-muted); font-size:.7rem; font-weight:650; }
   .pomo-task-row select { width:100%; min-width:0; padding:6px 7px; border:1px solid var(--border); border-radius:7px; background:var(--bg-input); color:var(--text); font-size:.73rem; }
@@ -60,7 +60,7 @@
   .main-shell { min-width:0; }
   .container { max-width:none; width:100%; margin:0; padding:18px clamp(18px,2.1vw,32px) 68px; }
   .topbar-inner { max-width:none; width:100%; margin:0; padding:18px clamp(18px,2.1vw,32px); }
-  .tool-panel-backdrop { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.62); backdrop-filter:blur(5px); }
+  .tool-panel-backdrop { position:fixed; inset:0; z-index:var(--z-tool-panel); display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.62); backdrop-filter:blur(5px); }
   .tool-panel-backdrop.open { display:flex; }
   body.tool-panel-open { overflow:hidden; }
   .tool-panel { display:flex; flex-direction:column; width:min(900px,calc(100vw - 36px)); max-height:min(88vh,900px); overflow:hidden; border:1px solid var(--border-strong); border-radius:16px; background:var(--bg-card); box-shadow:0 24px 80px rgba(0,0,0,.45); }
@@ -112,14 +112,13 @@
 
   @media(max-width:760px) {
     .app-shell, .sidebar-collapsed.app-shell { display:block; }
-    .sidebar { position:relative; height:auto; max-height:none; overflow:visible; border-right:0; border-bottom:1px solid var(--border); padding:12px 14px; gap:12px; }
+    .sidebar { position:relative; height:auto; max-height:none; min-height:0; overflow:visible; border-right:0; border-bottom:1px solid var(--border); padding:12px 14px; gap:12px; }
     .sidebar-brand { padding-bottom:10px; }
     .sidebar-pomodoro { max-width:420px; }
-    .sidebar-workspace { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:5px 10px; }
+    .sidebar-workspace { display:grid; grid-template-columns:1fr; align-items:start; gap:5px 10px; }
     .sidebar-section-heading { grid-column:1/-1; }
-    .sidebar-footer { margin-top:0; }
-    .sidebar-scroll { padding:0; gap:12px; overflow:visible; }
-    .sidebar-footer { position:sticky; bottom:0; }
+    .sidebar-scroll { flex:1 1 auto; padding:0; gap:12px; overflow:visible; }
+    .sidebar-footer { position:sticky; bottom:0; margin-top:0; }
     .container { padding:16px 14px 48px; }
     .topbar-inner { padding:14px; align-items:flex-start; }
     .toolbar { justify-content:flex-start; }
@@ -127,11 +126,12 @@
     .tool-panel { width:100%; max-height:92vh; }
     .tool-panel-header { padding:14px 15px; }
     .tool-panel-body { padding:14px 15px 18px; }
-    .sidebar-workspace { grid-template-columns:1fr; }
-    .sidebar-collapsed .sidebar { display:flex; flex-direction:column; align-items:center; padding:0 8px; }
-    .sidebar-collapsed .sidebar-scroll { align-items:center; gap:10px; padding:8px 0; overflow:hidden; }
+    .sidebar-collapsed .sidebar { position:sticky; top:0; z-index:30; height:68px; min-height:68px; overflow:hidden; display:flex; flex-direction:row; justify-content:space-between; align-items:center; padding:0 8px; }
+    .sidebar-collapsed .sidebar-scroll { flex:1 1 auto; flex-direction:row; align-items:center; gap:10px; overflow:hidden; padding:8px 0; }
+    .sidebar-collapsed .sidebar-brand { width:auto; padding:0; border-bottom:0; }
+    .sidebar-collapsed .sidebar-pomodoro { margin:0; }
     .sidebar-collapsed .sidebar-workspace { display:none !important; }
-    .sidebar-collapsed .sidebar-footer { display:block !important; width:100%; margin-top:auto; }
+    .sidebar-collapsed .sidebar-footer { display:block !important; width:46px; padding:0; margin:0; border-top:0; }
   }
 
 
@@ -149,28 +149,18 @@
   /* Grid drag-and-drop: drag anywhere on a card, snap to grid slots (including empty rows), and drop across categories. */
   .cards-grid { position:relative; }
   .cards-grid .card { touch-action:pan-y; margin:0; }
-  .card.drag-floating { position:fixed; z-index:100; margin:0; pointer-events:none; box-shadow:0 18px 40px rgba(0,0,0,.38); transform:scale(1.02); opacity:.94; transition:none; cursor:grabbing; }
+  .card.drag-floating { position:fixed; z-index:var(--z-modal); margin:0; pointer-events:none; box-shadow:0 18px 40px rgba(0,0,0,.38); transform:scale(1.02); opacity:.94; transition:none; cursor:grabbing; }
   .card-placeholder { border:2px dashed var(--accent); border-radius:var(--radius); background:color-mix(in srgb,var(--accent) 10%,transparent); min-height:82px; pointer-events:none; }
   .section-group.drag-over > .section-header { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--bg-elev)); }
   .section-header-left { display:flex; align-items:center; gap:8px; min-width:0; }
   .section-drag-handle, .cat-drag-handle { display:inline-flex; align-items:center; justify-content:center; color:var(--text-dim); font-size:0.9rem; letter-spacing:-2px; cursor:grab; user-select:none; padding:2px 4px; border-radius:5px; }
   .section-drag-handle:hover, .cat-drag-handle:hover { color:var(--text); background:color-mix(in srgb,var(--text) 8%,transparent); }
   .section-header { touch-action:pan-y; }
-  .section-group.drag-floating { position:fixed; z-index:100; margin:0; pointer-events:none; opacity:.94; border-radius:14px; padding:8px; background:color-mix(in srgb,var(--bg-elev) 88%,transparent); box-shadow:0 22px 54px rgba(0,0,0,.44); outline:1px solid var(--border-strong); }
+  .section-group.drag-floating { position:fixed; z-index:var(--z-modal); margin:0; pointer-events:none; opacity:.94; border-radius:14px; padding:8px; background:color-mix(in srgb,var(--bg-elev) 88%,transparent); box-shadow:0 22px 54px rgba(0,0,0,.44); outline:1px solid var(--border-strong); }
   .section-placeholder { border:2px dashed var(--accent); border-radius:12px; background:color-mix(in srgb,var(--accent) 8%,transparent); margin-bottom:26px; pointer-events:none; }
-  .cat-manage-row.drag-floating { position:fixed; z-index:120; margin:0; pointer-events:none; opacity:.95; box-shadow:0 14px 34px rgba(0,0,0,.4); border-color:var(--accent); }
+  .cat-manage-row.drag-floating { position:fixed; z-index:var(--z-drag); margin:0; pointer-events:none; opacity:.95; box-shadow:0 14px 34px rgba(0,0,0,.4); border-color:var(--accent); }
   .cat-manage-placeholder { border:2px dashed var(--accent); border-radius:9px; background:color-mix(in srgb,var(--accent) 10%,transparent); pointer-events:none; }
   body.is-card-dragging, body.is-card-dragging *, body.is-group-dragging, body.is-group-dragging * { cursor:grabbing !important; user-select:none !important; }
   .sidebar-scroll { scrollbar-color:var(--border-strong) transparent; }
-  @media(max-width:760px) {
-    .sidebar { overflow:visible; min-height:0; }
-    .sidebar-scroll { flex:1 1 auto; }
-    .sidebar-footer { position:sticky; bottom:0; }
-    .sidebar-collapsed .sidebar { position:sticky; top:0; z-index:30; height:68px; min-height:68px; overflow:hidden; flex-direction:row; justify-content:space-between; align-items:center; }
-    .sidebar-collapsed .sidebar-scroll { flex:1 1 auto; flex-direction:row; align-items:center; gap:10px; overflow:hidden; padding:8px 0; }
-    .sidebar-collapsed .sidebar-brand { width:auto; padding:0; border-bottom:0; }
-    .sidebar-collapsed .sidebar-pomodoro { margin:0; }
-    .sidebar-collapsed .sidebar-footer { width:46px; padding:0; margin:0; border-top:0; }
-  }
 
 

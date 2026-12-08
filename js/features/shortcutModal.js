@@ -1,6 +1,6 @@
 /* shortcutModal.js — the Add / Edit Shortcut dialog. */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { h, byId, clear, toast, modal } = HB.dom;
   const { normalizeUrl } = HB.url;
   const { SWATCHES, EMOJIS, NEW_CATEGORY_OPTION } = HB.constants;
@@ -11,13 +11,21 @@
   // Unsaved edits while the dialog is open.
   const draft = { iconData: '', color: SWATCHES[0] };
   let fetchTimer = null;
+  let fetchSeq = 0;
 
   const field = id => byId(id);
   const emojiValue = () => field('scEmoji').value.trim();
 
+  function cancelPendingFetch() {
+    clearTimeout(fetchTimer);
+    fetchTimer = null;
+    fetchSeq += 1;
+  }
+
   /* ---------------- Open ---------------- */
 
   function open(shortcutId = null, presetCategoryId = null) {
+    cancelPendingFetch();
     const existing = shortcutId ? state().shortcuts.find(s => s.id === shortcutId) : null;
     byId('customIconAccordion').open = false;
     fillCategorySelect();
@@ -61,8 +69,8 @@
     byId('modalPreviewTitle').textContent = title || url || 'New Shortcut';
     if (statusMessage) byId('iconFetchStatus').textContent = statusMessage;
 
-    preview.style.background = draft.iconData && !emoji ? 'rgba(255,255,255,0.08)' : draft.color;
-    preview.style.color = '#071019';
+    preview.style.background = draft.iconData && !emoji ? 'var(--bg-input)' : draft.color;
+    preview.style.color = 'var(--accent-fg)';
 
     if (emoji) {
       preview.textContent = emoji;
@@ -104,14 +112,21 @@
   async function fetchIcon(force = false) {
     const url = field('scUrl').value.trim();
     if (!url) return;
+    const normalized = normalizeUrl(url);
+    if (!normalized) {
+      updatePreview('Enter a valid http(s) URL');
+      return;
+    }
     if (!field('scTitle').value.trim()) {
       try {
-        const host = new URL(normalizeUrl(url)).hostname.replace(/^www\./, '');
+        const host = new URL(normalized).hostname.replace(/^www\./, '');
         field('scTitle').value = host.split('.')[0].replace(/^./, c => c.toUpperCase());
       } catch {}
     }
+    const seq = ++fetchSeq;
     updatePreview('Fetching website icon...');
-    const dataUrl = await HB.icons.fetchFavicon(url, force);
+    const dataUrl = await HB.icons.fetchFavicon(normalized, force);
+    if (seq !== fetchSeq) return; // stale response after modal closed or URL changed
     if (dataUrl) {
       draft.iconData = dataUrl;
       updatePreview(dataUrl.startsWith('data:') ? 'Website icon cached offline' : 'Website icon loaded');
@@ -149,12 +164,18 @@
   function save(event) {
     event.preventDefault();
     const id = byId('editShortcutId').value;
+    const url = normalizeUrl(field('scUrl').value);
+    if (!url) {
+      toast('Please enter a valid http(s), mailto, or tel URL');
+      field('scUrl').focus();
+      return;
+    }
     let categoryId = field('scCategory').value;
     if (categoryId === NEW_CATEGORY_OPTION) categoryId = state().categories[0].id;
 
     const values = {
-      url: normalizeUrl(field('scUrl').value),
-      title: field('scTitle').value.trim(),
+      url,
+      title: field('scTitle').value.trim() || url,
       categoryId,
       desc: field('scDesc').value.trim(),
       target: field('scTarget').value,
@@ -163,14 +184,18 @@
       color: draft.color
     };
 
+    const savedId = id || HB.dom.uid('sc');
     HB.store.update(s => {
       const index = s.shortcuts.findIndex(sc => sc.id === id);
-      if (id) {
-        if (index > -1) s.shortcuts[index] = { ...s.shortcuts[index], ...values };
+      if (id && index > -1) {
+        s.shortcuts[index] = { ...s.shortcuts[index], ...values };
       } else {
-        s.shortcuts.push({ id: HB.dom.uid('sc'), ...values });
+        s.shortcuts.push({ id: savedId, ...values });
       }
     }, ['shortcuts']);
+
+    if (values.iconData) HB.store.saveIcon(savedId, values.iconData);
+    else if (id) HB.store.deleteIcon(savedId);
 
     toast(id ? 'Shortcut updated' : 'Shortcut added');
     modal.close('shortcutModal');
@@ -190,6 +215,7 @@
 
     byId('btnFetchIconNow').onclick = () => fetchIcon(true);
     byId('btnClearIcon').onclick = () => {
+      cancelPendingFetch();
       draft.iconData = '';
       field('scEmoji').value = '';
       renderEmojiPicks();
@@ -199,6 +225,9 @@
     byId('shortcutForm').onsubmit = save;
     byId('closeShortcutModal').onclick = () => modal.close('shortcutModal');
     byId('cancelShortcutModal').onclick = () => modal.close('shortcutModal');
+    HB.events.on('modal:closed', closedId => {
+      if (closedId === 'shortcutModal') cancelPendingFetch();
+    });
   }
 
   HB.shortcutModal = { open };

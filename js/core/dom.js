@@ -42,14 +42,28 @@
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+  let uidSeq = 0;
   function uid(prefix) {
-    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    uidSeq = (uidSeq + 1) % 1000000;
+    return `${prefix}-${Date.now()}-${uidSeq.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function debounce(fn, ms = 150) {
+    let timer = null;
+    const debounced = (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { timer = null; fn(...args); }, ms);
+    };
+    debounced.cancel = () => { clearTimeout(timer); timer = null; };
+    return debounced;
   }
 
   /* Toast */
   let toastTimer = null;
   function toast(message, action = null) {
-    const el = clear(byId('toast'));
+    const el = byId('toast');
+    if (!el) return;
+    clear(el);
     el.appendChild(document.createTextNode(message));
     if (action && action.label && typeof action.onClick === 'function') {
       el.appendChild(h('button', {
@@ -68,21 +82,50 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), action ? 5000 : 2600);
   }
 
+  function fallbackCopy(text) {
+    try {
+      const ta = h('textarea', {
+        value: text,
+        'aria-hidden': 'true',
+        style: 'position:fixed;top:-9999px;left:-9999px;opacity:0;'
+      });
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return !!ok;
+    } catch {
+      return false;
+    }
+  }
+
   function copyText(text, message) {
-    navigator.clipboard?.writeText(text);
-    if (message) toast(message);
+    const str = String(text ?? '');
+    const report = ok => {
+      if (ok) { if (message) toast(message); }
+      else toast('Could not copy to clipboard');
+      return ok;
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(str)
+        .then(() => report(true))
+        .catch(() => report(fallbackCopy(str)));
+    }
+    return Promise.resolve(report(fallbackCopy(str)));
   }
 
   function download(filename, text, mime) {
     const url = URL.createObjectURL(new Blob([text], { type: mime }));
     const a = h('a', { href: url, download: filename });
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   /* Modals: static `.modal-backdrop` elements toggled with the `open` class. */
   const focusReturnMap = new Map();
   let modalClickBound = false;
+  let pendingDialogCancel = null;
 
   function ensureModalListeners() {
     if (modalClickBound) return;
@@ -102,23 +145,28 @@
       if (!backdrop) return;
       if (document.activeElement instanceof HTMLElement) focusReturnMap.set(id, document.activeElement);
       backdrop.classList.add('open');
+      backdrop.setAttribute('aria-hidden', 'false');
     },
     close(id) {
+      if (id === 'confirmModal' && pendingDialogCancel) {
+        const cancel = pendingDialogCancel;
+        pendingDialogCancel = null;
+        cancel();
+        return;
+      }
       const backdrop = byId(id);
       if (!backdrop) return;
       backdrop.classList.remove('open');
+      backdrop.setAttribute('aria-hidden', 'true');
       const prev = focusReturnMap.get(id);
       focusReturnMap.delete(id);
       if (prev && prev.isConnected) prev.focus();
+      HB.events.emit('modal:closed', id);
     },
     closeTop() {
       const open = $$('.modal-backdrop.open');
       if (!open.length) return false;
       const top = open[open.length - 1];
-      if (top.id === 'confirmModal') {
-        byId('closeConfirmModal')?.click();
-        return true;
-      }
       modal.close(top.id);
       return true;
     },
@@ -130,6 +178,11 @@
    * buttons: [{ label, value, className }]
    */
   function dialog({ title = 'Confirm', message = '', input = null, buttons = [{ label: 'Cancel', value: false }, { label: 'OK', value: true, className: 'btn-primary' }] }) {
+    if (pendingDialogCancel) {
+      const prevCancel = pendingDialogCancel;
+      pendingDialogCancel = null;
+      prevCancel();
+    }
     return new Promise(resolve => {
       byId('confirmModalTitle').textContent = title;
       const msgEl = byId('confirmModalMessage');
@@ -147,17 +200,30 @@
       }
       const actions = clear(byId('confirmModalActions'));
       const backdrop = byId('confirmModal');
+      const closeBtn = byId('closeConfirmModal');
+      let settled = false;
 
       const finish = value => {
+        if (settled) return;
+        settled = true;
+        if (pendingDialogCancel === cancel) pendingDialogCancel = null;
         backdrop.removeEventListener('click', onBackdrop);
-        byId('closeConfirmModal').onclick = null;
-        modal.close('confirmModal');
+        if (closeBtn) closeBtn.onclick = null;
+        backdrop.classList.remove('open');
+        backdrop.setAttribute('aria-hidden', 'true');
+        const prev = focusReturnMap.get('confirmModal');
+        focusReturnMap.delete('confirmModal');
+        if (prev && prev.isConnected) prev.focus();
+        HB.events.emit('modal:closed', 'confirmModal');
         resolve(inputEl && value ? inputEl.value.trim() : value);
       };
 
+      const cancel = () => finish(null);
+      pendingDialogCancel = cancel;
+
       const onBackdrop = e => { if (e.target === backdrop) finish(null); };
       backdrop.addEventListener('click', onBackdrop);
-      byId('closeConfirmModal').onclick = () => finish(null);
+      if (closeBtn) closeBtn.onclick = () => finish(null);
 
       if (inputEl) {
         inputEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } });
@@ -179,5 +245,5 @@
     });
   }
 
-  HB.dom = { $, $$, byId, h, clear, clamp, uid, toast, copyText, download, modal, dialog };
+  HB.dom = { $, $$, byId, h, clear, clamp, uid, debounce, toast, copyText, download, modal, dialog };
 })();

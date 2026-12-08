@@ -4,9 +4,8 @@
  */
 (function () {
   const HB = (window.HB = window.HB || {});
+  const { pad2, localDateKey: formatLocalDate, formatDuration: formatMinutes } = HB.date;
   const DAY_MS = 24 * 60 * 60 * 1000;
-
-  const pad2 = n => String(n).padStart(2, '0');
 
   function startOfDay(date) {
     const d = date instanceof Date ? date : new Date(date);
@@ -14,8 +13,7 @@
   }
 
   function localDateKey(ts) {
-    const d = ts instanceof Date ? ts : new Date(Number(ts) || Date.now());
-    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    return formatLocalDate(ts instanceof Date ? ts : new Date(Number(ts) || Date.now()));
   }
 
   function addDays(date, offset) {
@@ -26,10 +24,7 @@
 
   function formatDuration(seconds) {
     const totalMinutes = Math.round((Number(seconds) || 0) / 60);
-    if (totalMinutes <= 0) return '0m';
-    const hours = Math.floor(totalMinutes / 60);
-    const mins = totalMinutes % 60;
-    return hours ? (mins ? `${hours}h ${mins}m` : `${hours}h`) : `${mins}m`;
+    return totalMinutes <= 0 ? '0m' : formatMinutes(totalMinutes);
   }
 
   function formatTimeRange(startedAt, completedAt, durationSeconds) {

@@ -5,25 +5,10 @@
  */
 (function () {
   const HB = (window.HB = window.HB || {});
+  const { pad2, todayISO, parseISODate } = HB.date;
 
   const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-  function pad2(n) {
-    return String(n).padStart(2, '0');
-  }
-
-  function todayISO(now = new Date()) {
-    return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-  }
-
-  function parseISODate(iso) {
-    if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-    const [y, m, d] = iso.split('-').map(Number);
-    const dt = new Date(y, m - 1, d);
-    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
-    return dt;
-  }
 
   function formatRelativeTime(ts, now = Date.now()) {
     const num = Number(ts);

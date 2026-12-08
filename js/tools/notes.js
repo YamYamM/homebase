@@ -1,6 +1,6 @@
 /* Notes workspace tool — multi-note split view, GFM Markdown Write/Split/Preview, [[wiki-links]] & backlinks, inline #tags, Daily Notes & templates. */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { h, clear, uid, toast, copyText, download } = HB.dom;
   const M = HB.notesModel;
   const MD = HB.notesMarkdown;
@@ -40,6 +40,7 @@
       function scheduleSave() {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
+          saveTimer = null;
           store.save();
         }, 180);
       }
@@ -394,29 +395,7 @@
         renderSidebarList();
       }
 
-      const fmtButtons = [
-        { label: 'B', title: 'Bold (Cmd/Ctrl+B)', cls: 'is-bold', run: () => MD.wrapSelection(editorArea, '**', '**', 'bold', mutateEditorContent) },
-        { label: 'I', title: 'Italic (Cmd/Ctrl+I)', cls: 'is-italic', run: () => MD.wrapSelection(editorArea, '*', '*', 'italic', mutateEditorContent) },
-        { label: 'S', title: 'Strikethrough (Cmd/Ctrl+Shift+X)', cls: 'is-strike', run: () => MD.wrapSelection(editorArea, '~~', '~~', 'text', mutateEditorContent) },
-        { label: 'H2', title: 'Heading', run: () => MD.toggleLinePrefix(editorArea, '## ', mutateEditorContent) },
-        { label: '☑', title: 'Checklist item', run: () => MD.toggleLinePrefix(editorArea, '- [ ] ', mutateEditorContent) },
-        { label: '•', title: 'Bullet list', run: () => MD.toggleLinePrefix(editorArea, '- ', mutateEditorContent) },
-        { label: '“', title: 'Blockquote', run: () => MD.toggleLinePrefix(editorArea, '> ', mutateEditorContent) },
-        { label: '<>', title: 'Inline code (Cmd/Ctrl+E)', run: () => MD.wrapSelection(editorArea, '`', '`', 'code', mutateEditorContent) },
-        { label: '```', title: 'Code block', run: () => MD.wrapSelection(editorArea, '\n```\n', '\n```\n', 'code', mutateEditorContent) },
-        { label: '🔗', title: 'Markdown link', run: () => MD.wrapSelection(editorArea, '[', '](https://)', 'link text', mutateEditorContent) },
-        { label: '[[]]', title: 'Wiki link to another note', run: () => MD.wrapSelection(editorArea, '[[', ']]', 'Note Title', mutateEditorContent) }
-      ];
-
-      const formatBar = h('div', { class: 'notes-format-bar' },
-        fmtButtons.map(btn => h('button', {
-          type: 'button',
-          className: `notes-fmt-btn${btn.cls ? ' ' + btn.cls : ''}`,
-          title: btn.title,
-          text: btn.label,
-          onclick: btn.run
-        }))
-      );
+      const formatBar = HB.notesToolbar.buildFormatBar(() => editorArea, mutateEditorContent);
 
       /* ---------------- Editor & Preview Panes ---------------- */
 
@@ -481,26 +460,19 @@
       /* ---------------- Render Helpers ---------------- */
 
       function populateBoardFilter() {
-        const current = ui.boardFilter;
-        clear(filterBoardSel);
-        filterBoardSel.append(
-          h('option', { value: 'all', text: 'Board: All' }),
-          h('option', { value: 'current', text: 'Board: Current' }),
-          h('option', { value: 'unassigned', text: 'Board: Unassigned' })
-        );
-        profilesOf().forEach(p => {
-          filterBoardSel.appendChild(h('option', { value: p.id, text: `${p.emoji ? p.emoji + ' ' : ''}${p.name}` }));
+        ui.boardFilter = HB.ui.populateBoardSelect(filterBoardSel, {
+          profiles: profilesOf(),
+          includeFilters: true,
+          currentValue: ui.boardFilter
         });
-        filterBoardSel.value = current;
       }
 
       function populateNoteBoardSelect(note) {
-        clear(boardSelect);
-        boardSelect.appendChild(h('option', { value: '', text: '⌂ No Board' }));
-        profilesOf().forEach(p => {
-          boardSelect.appendChild(h('option', { value: p.id, text: `${p.emoji ? p.emoji + ' ' : ''}${p.name}` }));
+        HB.ui.populateBoardSelect(boardSelect, {
+          profiles: profilesOf(),
+          unassignedLabel: '⌂ No Board',
+          currentValue: note?.boardId || ''
         });
-        boardSelect.value = note?.boardId || '';
       }
 
       function renderColorPopover(note) {
@@ -882,8 +854,11 @@
       renderWorkspace();
 
       return () => {
-        clearTimeout(saveTimer);
-        store.save();
+        if (saveTimer !== null) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+          store.save();
+        }
         document.removeEventListener('click', onDocClick);
         unsubNotes();
         unsubProfiles();

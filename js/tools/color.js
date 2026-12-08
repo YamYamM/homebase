@@ -1,13 +1,20 @@
 /* Color & WCAG Contrast Checker */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { h } = HB.dom;
+  const { setOutput } = HB.tools.ui;
 
-  function hexToRgb(hex) {
-    const clean = hex.replace('#', '');
+  function normalizeHex(raw) {
+    const clean = String(raw || '').trim().replace(/^#/, '');
     const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
     if (!/^[0-9a-f]{6}$/i.test(full)) return null;
-    const n = parseInt(full, 16);
+    return '#' + full.toLowerCase();
+  }
+
+  function hexToRgb(hex) {
+    const norm = normalizeHex(hex);
+    if (!norm) return null;
+    const n = parseInt(norm.slice(1), 16);
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
   }
 
@@ -30,7 +37,7 @@
   function luminance({ r, g, b }) {
     const [rs, gs, bs] = [r, g, b].map(v => {
       const s = v / 255;
-      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
     });
     return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
   }
@@ -40,6 +47,27 @@
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
 
+  function createColorControl(label, initial, onChange) {
+    const picker = h('input', { type: 'color', value: initial, class: 'dev-color-picker' });
+    const hexInput = h('input', { type: 'text', class: 'form-control dev-w-md', value: initial });
+    picker.oninput = () => { hexInput.value = picker.value; onChange(); };
+    hexInput.oninput = () => {
+      const norm = normalizeHex(hexInput.value);
+      if (norm) picker.value = norm;
+      onChange();
+    };
+    return {
+      el: h('label', { class: 'dev-inline-label' }, label, picker, hexInput),
+      getHex: () => normalizeHex(hexInput.value),
+      getRaw: () => hexInput.value,
+      setHex(val) {
+        hexInput.value = val;
+        const norm = normalizeHex(val);
+        if (norm) picker.value = norm;
+      }
+    };
+  }
+
   HB.tools.register({
     id: 'color',
     title: 'Color & Contrast',
@@ -47,59 +75,64 @@
     group: 'developer',
 
     render(root, ctx) {
-      const fgPicker = h('input', { type: 'color', value: '#eef2f8', style: 'width:44px;height:36px;border:none;background:none;cursor:pointer;' });
-      const fgHex = h('input', { type: 'text', class: 'form-control', value: '#eef2f8', style: 'width:110px;' });
-      const bgPicker = h('input', { type: 'color', value: '#0b0e14', style: 'width:44px;height:36px;border:none;background:none;cursor:pointer;' });
-      const bgHex = h('input', { type: 'text', class: 'form-control', value: '#0b0e14', style: 'width:110px;' });
-
       const preview = h('div', {
-        style: 'padding:16px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px;font-weight:600;',
+        class: 'dev-color-preview',
         text: 'Sample text preview — The quick brown fox jumps over the lazy dog.'
       });
-      const output = h('div', { class: 'dev-output' });
+      const output = h('div', { class: 'dev-output', 'aria-live': 'polite' });
+
+      const fgCtrl = createColorControl('Text:', '#eef2f8', update);
+      const bgCtrl = createColorControl('Background:', '#0b0e14', update);
 
       function update() {
-        const fg = hexToRgb(fgHex.value);
-        const bg = hexToRgb(bgHex.value);
-        if (!fg || !bg) {
-          output.textContent = 'Enter valid 3- or 6-digit HEX colors.';
+        const fgNorm = fgCtrl.getHex();
+        const bgNorm = bgCtrl.getHex();
+        if (!fgNorm || !bgNorm) {
+          setOutput(output, 'Enter valid 3- or 6-digit HEX colors.', { error: true });
           return;
         }
+        const fg = hexToRgb(fgNorm);
+        const bg = hexToRgb(bgNorm);
         const hslFg = rgbToHsl(fg);
         const ratio = contrastRatio(fg, bg);
         const aaNormal = ratio >= 4.5 ? 'PASS' : 'FAIL';
         const aaaNormal = ratio >= 7 ? 'PASS' : 'FAIL';
         const aaLarge = ratio >= 3 ? 'PASS' : 'FAIL';
 
-        preview.style.color = fgHex.value;
-        preview.style.background = bgHex.value;
-        output.textContent =
-          `Foreground: ${fgHex.value.toUpperCase()}  |  rgb(${fg.r}, ${fg.g}, ${fg.b})  |  hsl(${hslFg.h}, ${hslFg.s}%, ${hslFg.l}%)\n` +
-          `Background: ${bgHex.value.toUpperCase()}  |  rgb(${bg.r}, ${bg.g}, ${bg.b})\n` +
+        preview.style.color = fgNorm;
+        preview.style.background = bgNorm;
+        setOutput(output,
+          `Foreground: ${fgNorm.toUpperCase()}  |  rgb(${fg.r}, ${fg.g}, ${fg.b})  |  hsl(${hslFg.h}, ${hslFg.s}%, ${hslFg.l}%)\n` +
+          `Background: ${bgNorm.toUpperCase()}  |  rgb(${bg.r}, ${bg.g}, ${bg.b})\n` +
           `Contrast Ratio: ${ratio.toFixed(2)}:1\n` +
-          `WCAG AA (Normal 4.5:1): ${aaNormal}  |  WCAG AA (Large 3:1): ${aaLarge}  |  WCAG AAA (7:1): ${aaaNormal}`;
+          `WCAG AA (Normal 4.5:1): ${aaNormal}  |  WCAG AA (Large 3:1): ${aaLarge}  |  WCAG AAA (7:1): ${aaaNormal}`
+        );
       }
 
-      fgPicker.oninput = () => { fgHex.value = fgPicker.value; update(); };
-      fgHex.oninput = () => { if (hexToRgb(fgHex.value) && fgHex.value.length === 7) fgPicker.value = fgHex.value; update(); };
-      bgPicker.oninput = () => { bgHex.value = bgPicker.value; update(); };
-      bgHex.oninput = () => { if (hexToRgb(bgHex.value) && bgHex.value.length === 7) bgPicker.value = bgHex.value; update(); };
       update();
 
       root.append(
-        h('div', { class: 'dev-controls', style: 'margin-top:0;margin-bottom:10px;' },
-          h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:0.8rem;' }, 'Text:', fgPicker, fgHex),
-          h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:0.8rem;' }, 'Background:', bgPicker, bgHex),
+        h('div', { class: 'dev-controls dev-controls-top' },
+          fgCtrl.el,
+          bgCtrl.el,
           h('button', {
             type: 'button', class: 'btn btn-sm', text: 'Swap',
             onclick: () => {
-              const tmp = fgHex.value; fgHex.value = bgHex.value; bgHex.value = tmp;
-              if (fgHex.value.length === 7) fgPicker.value = fgHex.value;
-              if (bgHex.value.length === 7) bgPicker.value = bgHex.value;
+              const tmp = fgCtrl.getRaw();
+              fgCtrl.setHex(bgCtrl.getRaw());
+              bgCtrl.setHex(tmp);
               update();
             }
           }),
-          h('button', { type: 'button', class: 'btn btn-sm', text: 'Copy CSS', onclick: () => ctx.dom.copyText(`color: ${fgHex.value}; background: ${bgHex.value};`, 'CSS copied') })
+          h('button', {
+            type: 'button', class: 'btn btn-sm', text: 'Copy CSS',
+            onclick: () => {
+              const fgNorm = fgCtrl.getHex();
+              const bgNorm = bgCtrl.getHex();
+              if (!fgNorm || !bgNorm) { ctx.dom.toast('Fix invalid HEX colors first'); return; }
+              ctx.dom.copyText(`color: ${fgNorm}; background: ${bgNorm};`, 'CSS copied');
+            }
+          })
         ),
         preview,
         output

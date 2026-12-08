@@ -9,7 +9,7 @@
   .pomo-body .dev-controls { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
   .pomo-body label { display:flex; align-items:center; gap:6px; font-size:.82rem; color:var(--text-muted); }
   .pomo-body input { background:var(--bg-input); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:6px; }
-  #pomoDisplay { margin:12px 0 4px; font-size:clamp(2rem,5vw,3rem)!important; letter-spacing:-.04em; }
+  #pomoDisplay { margin:12px 0 4px; font-size:clamp(2rem,5vw,3rem); letter-spacing:-.04em; text-align:center; font-weight:700; }
   @media(max-width:600px){ .pomo-heading,.workspace-heading{align-items:flex-start;flex-direction:column;} .pomo-clock-badge,.workspace-count{display:none;} }
 
 
@@ -25,9 +25,23 @@
     background: var(--bg-input);
     color: var(--text);
     resize: vertical;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 0.84rem;
   }
+
+  .dev-controls-top { margin-top: 0; margin-bottom: 10px; }
+  .dev-controls-tight { margin-top: 4px; margin-bottom: 8px; }
+  .dev-flex-1 { flex: 1; min-width: 180px; }
+  .dev-w-xs { width: 64px; }
+  .dev-w-sm { width: 80px; }
+  .dev-w-md { width: 108px; }
+  .dev-inline-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+  .dev-color-picker { width: 44px; height: 36px; border: none; background: none; cursor: pointer; }
+  .dev-color-preview { padding: 16px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 10px; font-weight: 600; }
+  .dev-diff-output { white-space: pre-wrap; overflow: auto; max-height: 420px; }
+  .dev-group-last { margin-bottom: 0; }
+  .dev-section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dev-section-head label { margin: 0; }
 
   .diff-add { color:var(--success); background:color-mix(in srgb,var(--success) 12%,transparent); }
   .diff-del { color:var(--danger); background:color-mix(in srgb,var(--danger) 12%,transparent); }
@@ -1153,7 +1167,7 @@
   .pomo-bar-count {
     font-size: 0.66rem;
     font-weight: 700;
-    color: var(--bg);
+    color: var(--accent-fg);
     line-height: 1;
   }
 

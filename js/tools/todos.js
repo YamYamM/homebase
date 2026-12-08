@@ -1,8 +1,52 @@
 /* Todos workspace tool — NLP quick-add, smart views, subtasks/notes drawer, drag-reorder, and Pomodoro sync. */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { h, clear, uid, toast, $$ } = HB.dom;
   const M = HB.todosModel;
+
+  /* Global Todos actions so other features (Pomodoro, Command Palette) never duplicate mutation logic */
+  function addQuickTask(rawText) {
+    const trimmed = String(rawText || '').trim();
+    if (!trimmed) return null;
+    const today = M.todayISO();
+    const parsed = M.parseQuickInput(trimmed, {
+      profiles: HB.store.state.profiles || [],
+      today
+    });
+    if (!parsed.text) return null;
+    const next = HB.store.normalizeTodo({
+      id: uid('todo'),
+      text: parsed.text,
+      done: false,
+      createdAt: Date.now(),
+      completedAt: null,
+      priority: parsed.priority || 0,
+      dueDate: parsed.dueDate || '',
+      myDayDate: parsed.myDay ? today : '',
+      recurrence: parsed.recurrence || '',
+      tags: parsed.tags || [],
+      boardId: parsed.boardId || '',
+      pomoTarget: parsed.pomoTarget || 0,
+      notes: '',
+      subtasks: []
+    });
+    HB.store.update(s => { s.settings.todos.unshift(next); }, ['todos']);
+    return next;
+  }
+
+  function completeTaskById(id, nextDone = true) {
+    const target = (HB.store.state.settings.todos || []).find(t => String(t.id) === String(id));
+    if (!target) return false;
+    const result = M.applyToggleDone(target, nextDone, M.todayISO());
+    HB.store.update(s => {
+      const idx = s.settings.todos.findIndex(t => String(t.id) === String(id));
+      if (idx !== -1) s.settings.todos[idx] = result.nextTodo;
+    }, ['todos']);
+    return true;
+  }
+
+  HB.events.on('todo:complete', id => completeTaskById(id, true));
+  HB.todos = { addQuick: addQuickTask, toggleDone: completeTaskById };
 
   function renderLinkedText(text) {
     const str = String(text || '');
@@ -29,12 +73,7 @@
     return parts;
   }
 
-  function formatMinutes(seconds) {
-    const mins = Math.round((Number(seconds) || 0) / 60);
-    if (!mins) return '0m';
-    const hrs = Math.floor(mins / 60);
-    return hrs ? `${hrs}h ${mins % 60}m` : `${mins}m`;
-  }
+  const formatMinutes = seconds => HB.date.formatDuration(Math.round((Number(seconds) || 0) / 60));
 
   HB.tools.register({
     id: 'todos',
@@ -144,13 +183,11 @@
       });
 
       function populateBoardSelect(selectEl, includeEmptyLabel = '⌂ Board') {
-        const current = selectEl.value;
-        clear(selectEl);
-        selectEl.appendChild(h('option', { value: '', text: includeEmptyLabel }));
-        profilesOf().forEach(p => {
-          selectEl.appendChild(h('option', { value: p.id, text: `${p.emoji ? p.emoji + ' ' : ''}${p.name}` }));
+        HB.ui.populateBoardSelect(selectEl, {
+          profiles: profilesOf(),
+          unassignedLabel: includeEmptyLabel,
+          currentValue: selectEl.value
         });
-        selectEl.value = profilesOf().some(p => p.id === current) ? current : '';
       }
 
       function syncComposerPickers() {
@@ -463,18 +500,23 @@
       const tagStripEl = h('div', { class: 'todo-tag-strip', hidden: true });
       const listWrap = h('div', { class: 'todo-list-wrap' });
 
+      function cancelRowDrag() {
+        if (!drag) return;
+        const d = drag;
+        drag = null;
+        document.body.classList.remove('is-card-dragging');
+        if (d.moved) {
+          if (d.row.parentElement === document.body) d.row.remove();
+          if (d.placeholder && d.placeholder.parentElement) d.placeholder.remove();
+        }
+      }
+
       function populateFilterBoardSelect() {
-        const current = ui.boardFilter;
-        clear(filterBoardSel);
-        filterBoardSel.append(
-          h('option', { value: 'all', text: 'Board: All' }),
-          h('option', { value: 'current', text: 'Board: Current' }),
-          h('option', { value: 'unassigned', text: 'Board: Unassigned' })
-        );
-        profilesOf().forEach(p => {
-          filterBoardSel.appendChild(h('option', { value: p.id, text: `${p.emoji ? p.emoji + ' ' : ''}${p.name}` }));
+        ui.boardFilter = HB.ui.populateBoardSelect(filterBoardSel, {
+          profiles: profilesOf(),
+          includeFilters: true,
+          currentValue: ui.boardFilter
         });
-        filterBoardSel.value = current;
       }
 
       /* ---------------- Render Helpers ---------------- */
@@ -747,328 +789,25 @@
       }
 
       function buildDetailsDrawer(todo) {
-        const noteUrls = M.extractUrls(todo.notes);
-        const notesArea = h('textarea', {
-          className: 'todo-notes-area',
-          placeholder: 'Add notes, links, or context…',
-          value: todo.notes || '',
-          onchange: () => patchTodo(todo.id, t => { t.notes = notesArea.value; })
-        });
-
-        const drawerPriority = h('select', {
-          className: 'form-control todo-detail-control',
-          onchange: () => patchTodo(todo.id, t => { t.priority = Number(drawerPriority.value) || 0; })
-        },
-          h('option', { value: '0', text: 'None' }),
-          h('option', { value: '1', text: 'P1 · High' }),
-          h('option', { value: '2', text: 'P2 · Medium' }),
-          h('option', { value: '3', text: 'P3 · Low' })
-        );
-        drawerPriority.value = String(todo.priority || 0);
-
-        const drawerDue = h('input', {
-          type: 'date',
-          className: 'form-control todo-detail-control',
-          value: todo.dueDate || '',
-          onchange: () => patchTodo(todo.id, t => { t.dueDate = drawerDue.value; })
-        });
-
-        const drawerRecur = h('select', {
-          className: 'form-control todo-detail-control',
-          onchange: () => patchTodo(todo.id, t => { t.recurrence = drawerRecur.value; })
-        }, ...HB.constants.TODO_RECURRENCE.map(r => h('option', { value: r.value, text: r.label })));
-        drawerRecur.value = todo.recurrence || '';
-
-        const drawerBoard = h('select', {
-          className: 'form-control todo-detail-control',
-          onchange: () => patchTodo(todo.id, t => { t.boardId = drawerBoard.value; })
-        });
-        populateBoardSelect(drawerBoard, 'Unassigned');
-        drawerBoard.value = todo.boardId || '';
-
-        const drawerTags = h('input', {
-          type: 'text',
-          className: 'form-control todo-detail-control',
-          placeholder: 'dev, urgent',
-          value: (todo.tags || []).join(', '),
-          onchange: () => {
-            const nextTags = [...new Set(
-              drawerTags.value
-                .split(/[,\s]+/)
-                .map(t => t.replace(/^#/, '').toLowerCase().trim())
-                .filter(Boolean)
-            )];
-            patchTodo(todo.id, t => { t.tags = nextTags; });
-          }
-        });
-
-        const drawerPomo = h('input', {
-          type: 'number',
-          className: 'form-control todo-detail-control',
-          min: 0,
-          max: 20,
-          value: String(todo.pomoTarget || 0),
-          onchange: () => patchTodo(todo.id, t => {
-            t.pomoTarget = Math.max(0, Math.min(20, Math.floor(Number(drawerPomo.value) || 0)));
-          })
-        });
-
-        const subtasks = todo.subtasks || [];
-        const subList = h('ul', { className: 'todo-subtasks-list' });
-        subtasks.forEach(sub => {
-          subList.appendChild(h('li', { className: `todo-subtask-item${sub.done ? ' done' : ''}` },
-            h('label', null,
-              h('input', {
-                type: 'checkbox',
-                checked: !!sub.done,
-                onchange: e => patchTodo(todo.id, t => {
-                  const target = t.subtasks.find(s => s.id === sub.id);
-                  if (target) target.done = e.target.checked;
-                })
-              }),
-              h('span', { text: sub.text })
-            ),
-            h('button', {
-              type: 'button',
-              className: 'icon-btn',
-              title: 'Remove subtask',
-              text: '✕',
-              onclick: () => patchTodo(todo.id, t => {
-                t.subtasks = t.subtasks.filter(s => s.id !== sub.id);
-              })
-            })
-          ));
-        });
-
-        const subInput = h('input', {
-          type: 'text',
-          className: 'form-control todo-subtask-input',
-          placeholder: 'Add a subtask and press Enter…',
-          onkeydown: e => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              const text = subInput.value.trim();
-              if (!text) return;
-              ui.focusSubtaskTodoId = todo.id;
-              patchTodo(todo.id, t => {
-                t.subtasks.push({ id: uid('sub'), text, done: false });
-              });
-            }
-          }
-        });
-        if (ui.focusSubtaskTodoId === todo.id) {
-          ui.focusSubtaskTodoId = null;
-          setTimeout(() => subInput.focus(), 0);
-        }
-
-        return h('div', { className: 'todo-drawer' },
-          h('div', { className: 'todo-drawer-grid' },
-            h('label', { className: 'todo-drawer-field' }, h('span', { text: 'Priority' }), drawerPriority),
-            h('label', { className: 'todo-drawer-field' }, h('span', { text: 'Due Date' }), drawerDue),
-            h('label', { className: 'todo-drawer-field' }, h('span', { text: 'Repeat' }), drawerRecur),
-            h('label', { className: 'todo-drawer-field' }, h('span', { text: 'Board' }), drawerBoard),
-            h('label', { className: 'todo-drawer-field' }, h('span', { text: 'Tags' }), drawerTags),
-            h('label', { className: 'todo-drawer-field' }, h('span', { text: 'Pomodoro Est.' }), drawerPomo)
-          ),
-          h('div', { className: 'todo-drawer-section' },
-            h('div', { className: 'todo-drawer-label', text: 'Notes' }),
-            notesArea,
-            noteUrls.length ? h('div', { className: 'todo-note-links' },
-              noteUrls.map(url => h('a', {
-                href: url,
-                target: '_blank',
-                rel: 'noopener noreferrer',
-                className: 'todo-note-link',
-                text: `↗ ${url}`
-              }))
-            ) : null
-          ),
-          h('div', { className: 'todo-drawer-section' },
-            h('div', { className: 'todo-drawer-label', text: `Subtasks (${subtasks.filter(s => s.done).length}/${subtasks.length})` }),
-            subtasks.length ? subList : null,
-            subInput
-          )
-        );
-      }
-
-      function shiftCalendarMonth(delta) {
-        const dt = new Date(ui.calendarYear, ui.calendarMonth + delta, 1);
-        ui.calendarYear = dt.getFullYear();
-        ui.calendarMonth = dt.getMonth();
-        renderList();
-      }
-
-      function jumpCalendarToday(today) {
-        const dt = M.parseISODate(today) || new Date();
-        ui.calendarYear = dt.getFullYear();
-        ui.calendarMonth = dt.getMonth();
-        ui.calendarSelectedDate = today;
-        renderList();
+        return HB.todosDrawer.build(todo, { ui, profiles: profilesOf(), patchTodo });
       }
 
       function renderCalendarView(filteredTodos, { today, pomoMap, pomoState, sort }) {
-        const grid = M.getCalendarGrid(ui.calendarYear, ui.calendarMonth);
-        const { byDate, undated } = M.groupTodosByDate(filteredTodos);
-        const undatedActiveCount = undated.filter(t => !t.done).length;
-        const selectedDate = ui.calendarSelectedDate || today;
-
-        const header = h('div', { className: 'todo-cal-header' },
-          h('div', { className: 'todo-cal-nav' },
-            h('button', {
-              type: 'button',
-              className: 'btn btn-sm',
-              title: 'Previous month',
-              'aria-label': 'Previous month',
-              text: '‹',
-              onclick: () => shiftCalendarMonth(-1)
-            }),
-            h('span', { className: 'todo-cal-title', text: grid.label }),
-            h('button', {
-              type: 'button',
-              className: 'btn btn-sm',
-              title: 'Next month',
-              'aria-label': 'Next month',
-              text: '›',
-              onclick: () => shiftCalendarMonth(1)
-            }),
-            h('button', {
-              type: 'button',
-              className: 'btn btn-sm',
-              text: 'Today',
-              onclick: () => jumpCalendarToday(today)
-            })
-          ),
-          undatedActiveCount ? h('button', {
-            type: 'button',
-            className: 'todo-cal-undated-btn',
-            title: 'View tasks without a due date',
-            text: `${undatedActiveCount} undated`,
-            onclick: () => store.update(s => { s.settings.todoView = 'active'; }, ['todos'])
-          }) : null
-        );
-
-        const gridEl = h('div', { className: 'todo-cal-grid', role: 'grid', 'aria-label': grid.label });
-        M.WEEKDAY_SHORT.forEach(dow => {
-          gridEl.appendChild(h('div', { className: 'todo-cal-dow', role: 'columnheader', text: dow }));
-        });
-
-        grid.cells.forEach(cell => {
-          const dayItems = byDate.get(cell.iso) || [];
-          const activeItems = M.sortTodos(dayItems.filter(t => !t.done), sort);
-          const doneItems = dayItems.filter(t => t.done);
-          const ordered = [...activeItems, ...doneItems];
-          const maxPills = 3;
-          const visible = ordered.slice(0, maxPills);
-          const overflow = ordered.length - visible.length;
-
-          const cellEl = h('div', {
-            role: 'gridcell',
-            tabIndex: 0,
-            'aria-selected': String(cell.iso === selectedDate),
-            className: [
-              'todo-cal-cell',
-              cell.inMonth ? '' : 'is-other-month',
-              cell.iso === today ? 'is-today' : '',
-              cell.iso === selectedDate ? 'is-selected' : '',
-              ordered.length ? 'has-tasks' : ''
-            ].filter(Boolean).join(' '),
-            onclick: () => {
-              ui.calendarSelectedDate = cell.iso;
-              if (!cell.inMonth) {
-                const dt = M.parseISODate(cell.iso);
-                if (dt) {
-                  ui.calendarYear = dt.getFullYear();
-                  ui.calendarMonth = dt.getMonth();
-                }
-              }
-              renderList();
-            },
-            onkeydown: e => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                cellEl.click();
-              }
-            }
-          });
-
-          const dayTop = h('div', { className: 'todo-cal-day-top' },
-            h('span', { className: 'todo-cal-day-num', text: String(cell.day) }),
-            activeItems.length ? h('span', { className: 'todo-cal-day-count', text: String(activeItems.length) }) : null
-          );
-          cellEl.appendChild(dayTop);
-
-          if (visible.length) {
-            const pills = h('div', { className: 'todo-cal-pills' });
-            visible.forEach(todo => {
-              const isOverdue = !todo.done && cell.iso < today;
-              const priCls = todo.priority ? `p${todo.priority}` : '';
-              pills.appendChild(h('button', {
-                type: 'button',
-                className: [
-                  'todo-cal-pill',
-                  todo.done ? 'done' : '',
-                  isOverdue ? 'overdue' : '',
-                  priCls ? `priority-${priCls}` : ''
-                ].filter(Boolean).join(' '),
-                title: todo.text,
-                text: todo.text,
-                onclick: e => {
-                  e.stopPropagation();
-                  ui.calendarSelectedDate = cell.iso;
-                  ui.expandedIds.add(todo.id);
-                  renderList();
-                }
-              }));
-            });
-            if (overflow > 0) {
-              pills.appendChild(h('div', { className: 'todo-cal-more', text: `+${overflow} more` }));
-            }
-            cellEl.appendChild(pills);
+        listWrap.appendChild(HB.todosCalendar.render(filteredTodos, {
+          ui,
+          today,
+          pomoMap,
+          pomoState,
+          sort,
+          store,
+          buildTaskRow,
+          onRenderList: renderList,
+          onAddForDay: selectedDate => {
+            ui.draft.dueDate = selectedDate;
+            syncComposerPickers();
+            quickInput.focus();
           }
-
-          gridEl.appendChild(cellEl);
-        });
-
-        const selectedItems = byDate.get(selectedDate) || [];
-        const selectedActive = M.sortTodos(selectedItems.filter(t => !t.done), sort);
-        const selectedDone = selectedItems.filter(t => t.done).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
-
-        const dayPanel = h('div', { className: 'todo-cal-day-panel' },
-          h('div', { className: 'todo-cal-day-header' },
-            h('div', { className: 'todo-cal-day-heading' },
-              h('span', { text: M.formatLongDate(selectedDate) }),
-              selectedDate === today ? h('span', { className: 'todo-badge todo-badge-due status-today', text: 'Today' }) : null,
-              h('span', { className: 'todo-cal-day-sub', text: `${selectedActive.length} active${selectedDone.length ? ` · ${selectedDone.length} done` : ''}` })
-            ),
-            h('button', {
-              type: 'button',
-              className: 'btn btn-sm',
-              text: '+ Add for day',
-              onclick: () => {
-                ui.draft.dueDate = selectedDate;
-                syncComposerPickers();
-                quickInput.focus();
-              }
-            })
-          )
-        );
-
-        if (!selectedActive.length && !selectedDone.length) {
-          dayPanel.appendChild(h('div', { className: 'todo-empty', text: 'No tasks due on this day.' }));
-        } else {
-          if (selectedActive.length) {
-            const ul = h('ul', { className: 'todo-list' });
-            selectedActive.forEach(todo => ul.appendChild(buildTaskRow(todo, { today, pomoMap, pomoState, allowDrag: false, visibleActive: selectedActive })));
-            dayPanel.appendChild(ul);
-          }
-          if (selectedDone.length) {
-            const doneUl = h('ul', { className: 'todo-list todo-completed-list todo-cal-done-list' });
-            selectedDone.forEach(todo => doneUl.appendChild(buildTaskRow(todo, { today, pomoMap, pomoState, allowDrag: false, visibleActive: [] })));
-            dayPanel.appendChild(doneUl);
-          }
-        }
-
-        listWrap.appendChild(h('div', { className: 'todo-calendar' }, header, gridEl, dayPanel));
+        }));
       }
 
       function renderList() {
@@ -1204,6 +943,7 @@
       renderAll();
 
       return () => {
+        cancelRowDrag();
         unsubTodos();
         unsubProfiles();
         unsubPomo();

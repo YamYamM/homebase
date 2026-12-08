@@ -1,6 +1,6 @@
 /* commandPalette.js — Cmd/Ctrl+K quick launcher for shortcuts, tools, categories, and actions. */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { h, byId, clear, modal } = HB.dom;
   const { normalizeUrl } = HB.url;
 
@@ -18,8 +18,10 @@
         title: sc.title,
         search: `${sc.title} ${sc.url} ${sc.desc || ''}`.toLowerCase(),
         run: () => {
+          const safeUrl = normalizeUrl(sc.url);
+          if (!safeUrl) return;
           const target = sc.target === 'default' ? (settings.openNewTab ? '_blank' : '_self') : sc.target;
-          window.open(normalizeUrl(sc.url), target, target === '_blank' ? 'noopener,noreferrer' : undefined);
+          window.open(safeUrl, target, target === '_blank' ? 'noopener,noreferrer' : undefined);
         }
       });
     });
@@ -57,12 +59,12 @@
       { title: 'Add New Shortcut', search: 'add shortcut new create', run: () => HB.shortcutModal.open() },
       { title: 'Open Todos / Add Task', search: 'open todos tasks quick add', run: () => { HB.store.setActiveTab('todos'); setTimeout(() => byId('todoQuickInput')?.focus(), 0); } },
       { title: 'Open Focus & History', search: 'open focus pomodoro stats history', run: () => HB.store.setActiveTab('pomodoro') },
-      { title: 'Manage Boards', search: 'manage boards profiles tabs edit', run: () => HB.toolbar.openBoardManager() },
+      { title: 'Manage Boards', search: 'manage boards profiles tabs edit', run: () => HB.boards?.openManager() },
       { title: 'Manage Categories', search: 'manage categories edit', run: () => HB.categories.openManager() },
-      { title: `Toggle Group by Category (${settings.groupByCategory ? 'On' : 'Off'})`, search: 'toggle group category', run: () => byId('btnToggleGroup').click() },
-      { title: `Toggle Open Target (${settings.openNewTab ? 'New Tab' : 'Same Tab'})`, search: 'toggle open target tab', run: () => byId('btnToggleTarget').click() },
-      { title: 'Export JSON Backup', search: 'export backup json', run: () => byId('btnExport').click() },
-      { title: 'Refresh Missing Icons', search: 'refresh fetch icons', run: () => byId('btnRefreshIcons').click() }
+      { title: `Toggle Group by Category (${settings.groupByCategory ? 'On' : 'Off'})`, search: 'toggle group category', run: () => HB.toolbar?.toggleGroup() },
+      { title: `Toggle Open Target (${settings.openNewTab ? 'New Tab' : 'Same Tab'})`, search: 'toggle open target tab', run: () => HB.toolbar?.toggleTarget() },
+      { title: 'Export JSON Backup', search: 'export backup json', run: () => HB.backup?.exportBackup() },
+      { title: 'Refresh Missing Icons', search: 'refresh fetch icons', run: () => HB.toolbar?.refreshIcons() }
     ];
     actions.forEach(a => items.push({ kind: 'Action', ...a }));
 
@@ -74,14 +76,9 @@
         title: `✓ Complete: ${todo.text}`,
         search: `todo task complete done ${todo.text} ${tagStr}`.toLowerCase(),
         run: () => {
-          if (!HB.todosModel?.applyToggleDone) return;
-          const today = HB.todosModel.todayISO();
-          const result = HB.todosModel.applyToggleDone(todo, true, today);
-          HB.store.update(s => {
-            const idx = s.settings.todos.findIndex(t => t.id === todo.id);
-            if (idx !== -1) s.settings.todos[idx] = result.nextTodo;
-          }, ['todos']);
-          HB.dom.toast(result.advanced ? `Completed · Next due ${result.nextDueDate}` : `Completed "${todo.text}"`);
+          if (HB.todos?.toggleDone(todo.id, true)) {
+            HB.dom.toast(`Completed "${todo.text}"`);
+          }
         }
       });
       if (HB.pomodoro?.focusTask) {
@@ -98,29 +95,14 @@
 
     if (q) {
       const stripped = query.trim().replace(/^(?:todo|task)\s+/i, '').trim();
-      if (stripped && HB.todosModel?.parseQuickAdd) {
-        const today = HB.todosModel.todayISO();
-        const parsed = HB.todosModel.parseQuickAdd(stripped, { profiles, today });
+      if (stripped && HB.todos?.addQuick) {
         const createItem = {
           kind: 'New Todo',
-          title: `+ Add Todo: "${parsed.text}"`,
+          title: `+ Add Todo: "${stripped}"`,
           search: q,
           run: () => {
-            const newTodo = HB.store.normalizeTodo({
-              id: HB.dom.uid('todo'),
-              text: parsed.text,
-              done: false,
-              createdAt: Date.now(),
-              priority: parsed.priority,
-              dueDate: parsed.dueDate,
-              myDayDate: parsed.myDay ? today : '',
-              recurrence: parsed.recurrence,
-              tags: parsed.tags,
-              boardId: parsed.boardId,
-              pomoTarget: parsed.pomoTarget
-            });
-            HB.store.update(s => { s.settings.todos.unshift(newTodo); }, ['todos']);
-            HB.dom.toast(`Added "${newTodo.text}"`);
+            const created = HB.todos.addQuick(stripped);
+            if (created) HB.dom.toast(`Added "${created.text}"`);
           }
         };
         if (/^(?:todo|task)\s+/i.test(query.trim()) || !filtered.length) filtered.unshift(createItem);
@@ -129,6 +111,18 @@
     }
 
     return filtered;
+  }
+
+  function updateSelection() {
+    const list = byId('cmdList');
+    if (!list) return;
+    const buttons = list.querySelectorAll('.cmd-item');
+    buttons.forEach((btn, idx) => {
+      const isSelected = idx === selectedIdx;
+      btn.classList.toggle('selected', isSelected);
+      btn.setAttribute('aria-selected', String(isSelected));
+      if (isSelected) btn.scrollIntoView({ block: 'nearest' });
+    });
   }
 
   function renderList() {
@@ -145,6 +139,7 @@
       const btn = h('button', {
         type: 'button',
         role: 'option',
+        'aria-selected': String(idx === selectedIdx),
         class: `cmd-item ${idx === selectedIdx ? 'selected' : ''}`,
         onclick: () => execute(idx)
       },
@@ -173,16 +168,17 @@
 
   function init() {
     const input = byId('cmdInput');
+    if (!input) return;
     input.addEventListener('input', () => { selectedIdx = 0; renderList(); });
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         selectedIdx = currentItems.length ? (selectedIdx + 1) % currentItems.length : 0;
-        renderList();
+        updateSelection();
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         selectedIdx = currentItems.length ? (selectedIdx - 1 + currentItems.length) % currentItems.length : 0;
-        renderList();
+        updateSelection();
       } else if (e.key === 'Enter') {
         e.preventDefault();
         execute(selectedIdx);

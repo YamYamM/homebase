@@ -1,6 +1,6 @@
 /* hotkeys.js — keyboard shortcuts, as a data table. Add a row to add a shortcut. */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { byId, $$ } = HB.dom;
 
   const isTyping = () => {
@@ -22,19 +22,14 @@
       keys: e => e.key === 'Escape',
       whileTyping: true,
       run() {
-        const ctxMenu = byId('cardContextMenu');
-        if (ctxMenu?.classList.contains('open')) {
-          ctxMenu.classList.remove('open');
-          ctxMenu.setAttribute('aria-hidden', 'true');
-          return;
-        }
+        if (HB.grid?.closeContextMenu()) return;
         if (HB.dom.modal.closeTop()) return;
         if (HB.toolbar?.isCustomizeOpen()) { HB.toolbar.closeCustomize(); return; }
         if (HB.sidebar.isToolOpen()) { HB.sidebar.closeTool(); return; }
-        if (document.activeElement === byId('searchInput')) HB.grid.clearSearch();
+        if (document.activeElement === byId('searchInput')) HB.search?.clear();
       }
     },
-    { keys: e => e.key === '/' && !hasOverlayOpen() && isBoardView(), preventDefault: true, run: () => byId('searchInput').focus() },
+    { keys: e => e.key === '/' && !hasOverlayOpen() && isBoardView(), preventDefault: true, run: () => byId('searchInput')?.focus() },
     { keys: e => e.key.toLowerCase() === 'n' && !hasOverlayOpen(), preventDefault: true, run: () => HB.shortcutModal.open() },
     {
       keys: e => e.key.toLowerCase() === 't' && !hasOverlayOpen(),

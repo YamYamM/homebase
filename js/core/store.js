@@ -12,7 +12,15 @@
  */
 (function () {
   const HB = (window.HB = window.HB || {});
-  const { STORAGE_KEY, SCHEMA_VERSION, TOPICS, POMO_MODE, UTILITY_TABS } = HB.constants;
+  const {
+    STORAGE_KEY, SCHEMA_VERSION, TOPICS, POMO_MODE, UTILITY_TABS,
+    THEMES, PATTERNS, DENSITIES, TODO_VIEWS, TODO_SORTS,
+    NOTES_VIEWS, NOTES_SORTS, NOTE_MODES, TODO_RECURRENCE, SWATCHES
+  } = HB.constants;
+
+  const VALID_RECURRENCE = new Set(TODO_RECURRENCE.map(r => r.value).filter(Boolean));
+  const VALID_TABS = ['board', ...UTILITY_TABS];
+  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
   function defaultState() {
     return {
@@ -70,30 +78,13 @@
     };
   }
 
-  /* ---- Migrations: run in order for data saved with an older schema ---- */
+  /* ---- Migrations: structural one-time transforms for older schemas ---- */
   const LEGACY_SCHEMA = 4; // data saved before `schema` existed
   const MIGRATIONS = [
     {
       version: 5,
       run(state) {
         delete state.settings.workspaceOpen; // removed dead setting
-      }
-    },
-    {
-      version: 6,
-      run(state) {
-        if (!Array.isArray(state.profiles) || !state.profiles.length) {
-          state.profiles = [{ id: 'prof-default', name: 'Personal', categories: [], shortcuts: [], collapsedSections: {} }];
-        }
-        if (!state.settings.activeProfileId) state.settings.activeProfileId = state.profiles[0].id;
-      }
-    },
-    {
-      version: 7,
-      run(state) {
-        if (!['today', 'active', 'upcoming', 'all', 'calendar'].includes(state.settings.todoView)) state.settings.todoView = 'active';
-        if (!['manual', 'priority', 'dueDate', 'created'].includes(state.settings.todoSort)) state.settings.todoSort = 'manual';
-        if (typeof state.settings.todoCompletedOpen !== 'boolean') state.settings.todoCompletedOpen = false;
       }
     },
     {
@@ -105,48 +96,59 @@
             ? [normalizeNote({ title: 'Scratchpad', content: state.settings.notes, pinned: true })]
             : [];
         }
-        if (!Array.isArray(state.settings.notes)) state.settings.notes = [];
-        if (typeof state.settings.activeNoteId !== 'string') state.settings.activeNoteId = '';
-        if (!['write', 'split', 'preview'].includes(state.settings.notesMode)) state.settings.notesMode = 'split';
-        if (typeof state.settings.notesSidebarOpen !== 'boolean') state.settings.notesSidebarOpen = true;
-        if (!['updated', 'created', 'title'].includes(state.settings.notesSort)) state.settings.notesSort = 'updated';
-        if (!['all', 'pinned', 'daily'].includes(state.settings.notesView)) state.settings.notesView = 'all';
-      }
-    },
-    {
-      version: 9,
-      run(state) {
-        state.settings.utilityTabOrder = normalizeUtilityTabOrder(state.settings.utilityTabOrder);
       }
     }
   ];
 
-  /** Turn arbitrary parsed JSON (saved data or an imported backup) into a valid state. */
-  function normalize(parsed) {
-    const defaults = defaultState();
-    const state = {
-      categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
-      shortcuts: Array.isArray(parsed.shortcuts) ? parsed.shortcuts : [],
-      settings: { ...defaults.settings, ...(parsed.settings || {}) },
-      collapsedSections: parsed.collapsedSections || {},
-      profiles: Array.isArray(parsed.profiles) && parsed.profiles.length ? parsed.profiles : defaults.profiles
+  function normalizeTags(rawTags) {
+    if (!Array.isArray(rawTags)) return [];
+    return [...new Set(rawTags.map(t => String(t).toLowerCase().replace(/^#/, '').trim()).filter(Boolean))];
+  }
+
+  function normalizeIsoDate(raw) {
+    return typeof raw === 'string' && ISO_DATE_RE.test(raw) ? raw : '';
+  }
+
+  function normalizeCategory(cat) {
+    const raw = cat && typeof cat === 'object' ? cat : {};
+    return {
+      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : HB.dom.uid('cat'),
+      name: String(raw.name || '').trim() || 'Category',
+      emoji: typeof raw.emoji === 'string' ? raw.emoji : '',
+      color: typeof raw.color === 'string' && raw.color.trim() ? raw.color.trim() : SWATCHES[0],
+      hidden: !!raw.hidden,
+      isDefault: !!raw.isDefault
     };
-    const savedSchema = Number(parsed.schema) || LEGACY_SCHEMA;
-    MIGRATIONS.filter(m => m.version > savedSchema).forEach(m => m.run(state));
-    sanitize(state);
-    return state;
+  }
+
+  function normalizeShortcut(sc, fallbackCategoryId = 'cat-general') {
+    if (!sc || typeof sc !== 'object') return null;
+    const url = HB.url.normalizeUrl(sc.url);
+    if (!url) return null;
+    const target = ['default', 'blank', 'self'].includes(sc.target) ? sc.target : 'default';
+    const out = {
+      id: typeof sc.id === 'string' && sc.id.trim() ? sc.id.trim() : HB.dom.uid('sc'),
+      title: String(sc.title || '').trim() || url,
+      url,
+      desc: typeof sc.desc === 'string' ? sc.desc : '',
+      categoryId: typeof sc.categoryId === 'string' && sc.categoryId.trim() ? sc.categoryId.trim() : fallbackCategoryId,
+      color: typeof sc.color === 'string' && sc.color.trim() ? sc.color.trim() : SWATCHES[0],
+      emoji: typeof sc.emoji === 'string' ? sc.emoji : '',
+      iconData: typeof sc.iconData === 'string' && sc.iconData.startsWith('data:image/') ? sc.iconData : '',
+      target,
+      pinned: !!sc.pinned
+    };
+    if (sc.slot && typeof sc.slot === 'object' && Number.isInteger(sc.slot.col) && Number.isInteger(sc.slot.row) && sc.slot.col >= 0 && sc.slot.row >= 0) {
+      out.slot = { col: sc.slot.col, row: sc.slot.row };
+    }
+    return out;
   }
 
   function normalizeTodo(todo) {
     const raw = todo && typeof todo === 'object' ? todo : {};
     const done = !!raw.done;
     const priority = [0, 1, 2, 3].includes(Number(raw.priority)) ? Number(raw.priority) : 0;
-    const recurrence = ['daily', 'weekdays', 'weekly', 'monthly'].includes(raw.recurrence) ? raw.recurrence : '';
-    const dueDate = typeof raw.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate) ? raw.dueDate : '';
-    const myDayDate = typeof raw.myDayDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.myDayDate) ? raw.myDayDate : '';
-    const tags = Array.isArray(raw.tags)
-      ? [...new Set(raw.tags.map(t => String(t).toLowerCase().replace(/^#/, '').trim()).filter(Boolean))]
-      : [];
+    const recurrence = VALID_RECURRENCE.has(raw.recurrence) ? raw.recurrence : '';
     const subtasks = Array.isArray(raw.subtasks)
       ? raw.subtasks
           .map(sub => ({
@@ -164,10 +166,10 @@
       createdAt: Number(raw.createdAt) || Date.now(),
       completedAt: done ? (Number(raw.completedAt) || Date.now()) : null,
       priority,
-      dueDate,
-      myDayDate,
+      dueDate: normalizeIsoDate(raw.dueDate),
+      myDayDate: normalizeIsoDate(raw.myDayDate),
       recurrence,
-      tags,
+      tags: normalizeTags(raw.tags),
       boardId: typeof raw.boardId === 'string' ? raw.boardId : '',
       pomoTarget: Math.max(0, Math.min(20, Math.floor(Number(raw.pomoTarget) || 0))),
       notes: typeof raw.notes === 'string' ? raw.notes : '',
@@ -178,10 +180,6 @@
   function normalizeNote(note) {
     const raw = note && typeof note === 'object' ? note : {};
     const now = Date.now();
-    const tags = Array.isArray(raw.tags)
-      ? [...new Set(raw.tags.map(t => String(t).toLowerCase().replace(/^#/, '').trim()).filter(Boolean))]
-      : [];
-    const dailyDate = typeof raw.dailyDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dailyDate) ? raw.dailyDate : '';
     return {
       id: raw.id || HB.dom.uid('note'),
       title: typeof raw.title === 'string' ? raw.title : '',
@@ -189,8 +187,8 @@
       pinned: !!raw.pinned,
       color: typeof raw.color === 'string' ? raw.color : '',
       boardId: typeof raw.boardId === 'string' ? raw.boardId : '',
-      tags,
-      dailyDate,
+      tags: normalizeTags(raw.tags),
+      dailyDate: normalizeIsoDate(raw.dailyDate),
       createdAt: Number(raw.createdAt) || now,
       updatedAt: Number(raw.updatedAt) || Number(raw.createdAt) || now
     };
@@ -198,14 +196,19 @@
 
   function normalizeProfile(prof) {
     const raw = prof && typeof prof === 'object' ? prof : {};
+    const categories = Array.isArray(raw.categories) ? raw.categories.map(normalizeCategory) : [];
+    const fallbackCatId = (categories[0] && categories[0].id) || 'cat-general';
+    const shortcuts = Array.isArray(raw.shortcuts)
+      ? raw.shortcuts.map(sc => normalizeShortcut(sc, fallbackCatId)).filter(Boolean)
+      : [];
     return {
       ...raw,
       id: raw.id || HB.dom.uid('prof'),
       name: String(raw.name || '').trim() || 'Board',
       color: typeof raw.color === 'string' ? raw.color : '',
       emoji: typeof raw.emoji === 'string' ? raw.emoji : '',
-      categories: Array.isArray(raw.categories) ? raw.categories : [],
-      shortcuts: Array.isArray(raw.shortcuts) ? raw.shortcuts : [],
+      categories,
+      shortcuts,
       collapsedSections: raw.collapsedSections && typeof raw.collapsedSections === 'object' && !Array.isArray(raw.collapsedSections)
         ? raw.collapsedSections
         : {}
@@ -230,8 +233,32 @@
     return result;
   }
 
+  /** Turn arbitrary parsed JSON (saved data or an imported backup) into a valid state. */
+  function normalize(parsed) {
+    const defaults = defaultState();
+    const state = {
+      categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
+      shortcuts: Array.isArray(parsed.shortcuts) ? parsed.shortcuts : [],
+      settings: { ...defaults.settings, ...(parsed.settings || {}) },
+      collapsedSections: parsed.collapsedSections || {},
+      profiles: Array.isArray(parsed.profiles) && parsed.profiles.length ? parsed.profiles : defaults.profiles
+    };
+    const savedSchema = Number(parsed.schema) || LEGACY_SCHEMA;
+    MIGRATIONS.filter(m => m.version > savedSchema).forEach(m => m.run(state));
+    sanitize(state);
+    return state;
+  }
+
   // Invariants the UI relies on, enforced for saved data and imported backups alike.
   function sanitize(state) {
+    const defaults = defaultState();
+    state.categories = (Array.isArray(state.categories) && state.categories.length ? state.categories : defaults.categories)
+      .map(normalizeCategory);
+    const fallbackCatId = state.categories[0].id;
+    state.shortcuts = (Array.isArray(state.shortcuts) ? state.shortcuts : [])
+      .map(sc => normalizeShortcut(sc, fallbackCatId))
+      .filter(Boolean);
+
     if (typeof state.settings.notes === 'string') {
       const legacy = state.settings.notes.trim();
       state.settings.notes = legacy
@@ -244,7 +271,7 @@
     if (!state.collapsedSections || typeof state.collapsedSections !== 'object' || Array.isArray(state.collapsedSections)) {
       state.collapsedSections = {};
     }
-    state.profiles = (Array.isArray(state.profiles) && state.profiles.length ? state.profiles : defaultState().profiles)
+    state.profiles = (Array.isArray(state.profiles) && state.profiles.length ? state.profiles : defaults.profiles)
       .map(normalizeProfile);
     if (!state.profiles.some(p => p.id === state.settings.activeProfileId)) {
       state.settings.activeProfileId = state.profiles[0].id;
@@ -261,17 +288,20 @@
         (state.settings.pomoSelectedTaskId && !state.settings.todos.some(t => String(t.id) === String(state.settings.pomoSelectedTaskId)))) {
       state.settings.pomoSelectedTaskId = '';
     }
-    if (!['write', 'split', 'preview'].includes(state.settings.notesMode)) state.settings.notesMode = 'split';
+    if (!NOTE_MODES.includes(state.settings.notesMode)) state.settings.notesMode = 'split';
     if (typeof state.settings.notesSidebarOpen !== 'boolean') state.settings.notesSidebarOpen = true;
-    if (!['updated', 'created', 'title'].includes(state.settings.notesSort)) state.settings.notesSort = 'updated';
-    if (!['all', 'pinned', 'daily'].includes(state.settings.notesView)) state.settings.notesView = 'all';
-    if (!['today', 'active', 'upcoming', 'all', 'calendar'].includes(state.settings.todoView)) state.settings.todoView = 'active';
-    if (!['manual', 'priority', 'dueDate', 'created'].includes(state.settings.todoSort)) state.settings.todoSort = 'manual';
-    if (!['board', 'notes', 'todos', 'pomodoro'].includes(state.settings.activeTab)) state.settings.activeTab = 'board';
+    if (!NOTES_SORTS.includes(state.settings.notesSort)) state.settings.notesSort = 'updated';
+    if (!NOTES_VIEWS.includes(state.settings.notesView)) state.settings.notesView = 'all';
+    if (!TODO_VIEWS.includes(state.settings.todoView)) state.settings.todoView = 'active';
+    if (!TODO_SORTS.includes(state.settings.todoSort)) state.settings.todoSort = 'manual';
+    if (typeof state.settings.todoCompletedOpen !== 'boolean') state.settings.todoCompletedOpen = false;
+    if (!VALID_TABS.includes(state.settings.activeTab)) state.settings.activeTab = 'board';
     state.settings.utilityTabOrder = normalizeUtilityTabOrder(state.settings.utilityTabOrder);
     const rawDailyGoal = Number(state.settings.pomoDailyGoal);
     state.settings.pomoDailyGoal = Number.isFinite(rawDailyGoal) && rawDailyGoal >= 1 ? Math.min(20, Math.floor(rawDailyGoal)) : 4;
-    if (state.settings.theme === 'forest') state.settings.theme = 'midnight';
+    if (!THEMES.includes(state.settings.theme)) state.settings.theme = 'midnight';
+    if (!PATTERNS.includes(state.settings.pattern)) state.settings.pattern = 'grid';
+    if (!DENSITIES.includes(state.settings.density)) state.settings.density = 'cozy';
   }
 
   function load() {
@@ -303,14 +333,27 @@
     };
   }
 
+  function allShortcutIds() {
+    const ids = new Set();
+    state.shortcuts.forEach(sc => ids.add(sc.id));
+    (state.profiles || []).forEach(p => {
+      (p.shortcuts || []).forEach(sc => ids.add(sc.id));
+    });
+    return ids;
+  }
+
+  function persistInlineIcons() {
+    state.shortcuts.forEach(sc => { if (sc.iconData) HB.storage.icons.put(sc.id, sc.iconData); });
+    (state.profiles || []).forEach(p => {
+      (p.shortcuts || []).forEach(sc => { if (sc.iconData) HB.storage.icons.put(sc.id, sc.iconData); });
+    });
+  }
+
   function save() {
     try {
-      state.shortcuts.forEach(sc => { if (sc.iconData) HB.storage.icons.put(sc.id, sc.iconData); });
-      (state.profiles || []).forEach(p => {
-        (p.shortcuts || []).forEach(sc => { if (sc.iconData) HB.storage.icons.put(sc.id, sc.iconData); });
-      });
       HB.storage.setJSON(STORAGE_KEY, serialize());
-    } catch {
+    } catch (err) {
+      console.error('[store] save failed', err);
       HB.dom.toast('Storage warning: could not persist settings.');
     }
   }
@@ -318,6 +361,25 @@
   function notify(topics) {
     topics.forEach(topic => HB.events.emit('store:' + topic));
     HB.events.emit('store:changed', topics);
+  }
+
+  function applyProfileSwitch(targetId) {
+    const currentId = state.settings.activeProfileId;
+    const currentProf = state.profiles.find(p => p.id === currentId);
+    const targetProf = state.profiles.find(p => p.id === targetId);
+    if (!targetProf) return false;
+    if (currentProf) {
+      currentProf.categories = state.categories;
+      currentProf.shortcuts = state.shortcuts;
+      currentProf.collapsedSections = state.collapsedSections;
+    }
+    state.categories = targetProf.categories.length ? targetProf.categories : defaultState().categories;
+    state.shortcuts = targetProf.shortcuts || [];
+    state.collapsedSections = targetProf.collapsedSections || {};
+    state.settings.activeProfileId = targetId;
+    state.settings.activeCategory = HB.constants.ALL_CATEGORIES;
+    state.settings.activeTab = 'board';
+    return true;
   }
 
   const store = {
@@ -331,14 +393,32 @@
 
     save,
 
+    saveIcon(id, data) {
+      if (id && data) return HB.storage.icons.put(id, data);
+      return Promise.resolve();
+    },
+
+    deleteIcon(id) {
+      if (id) return HB.storage.icons.delete(id);
+      return Promise.resolve();
+    },
+
+    pruneIcons() {
+      return HB.storage.icons.prune(allShortcutIds());
+    },
+
     on(topic, handler) { return HB.events.on('store:' + topic, handler); },
 
     replace(next) {
       state = normalize(next);
+      persistInlineIcons();
       save();
+      store.pruneIcons();
       notify(TOPICS);
       HB.events.emit('store:replaced');
-      store.restoreIcons().then(() => HB.events.emit('icons:restored'));
+      store.restoreIcons()
+        .then(() => HB.events.emit('icons:restored'))
+        .catch(err => console.error('[store] icon restore failed', err));
     },
 
     /** Export format — all data & settings, omitting cached favicons (re-fetchable). */
@@ -348,13 +428,13 @@
     async restoreIcons() {
       await Promise.all(state.shortcuts.map(async sc => {
         if (!sc.iconData) sc.iconData = await HB.storage.icons.get(sc.id);
+        else await HB.storage.icons.put(sc.id, sc.iconData);
       }));
-      state.shortcuts.forEach(sc => { if (sc.iconData) HB.storage.icons.put(sc.id, sc.iconData); });
     },
 
     /* ---- Profiles (multi-board) & active tab ---- */
     setActiveTab(tab) {
-      const next = ['board', 'notes', 'todos', 'pomodoro'].includes(tab) ? tab : 'board';
+      const next = VALID_TABS.includes(tab) ? tab : 'board';
       if (state.settings.activeTab === next) return;
       state.settings.activeTab = next;
       save();
@@ -377,23 +457,12 @@
         if (wasOnUtilityTab) store.setActiveTab('board');
         return;
       }
-      const currentProf = state.profiles.find(p => p.id === currentId);
-      const targetProf = state.profiles.find(p => p.id === targetId);
-      if (!targetProf) return;
-      if (currentProf) {
-        currentProf.categories = state.categories;
-        currentProf.shortcuts = state.shortcuts;
-        currentProf.collapsedSections = state.collapsedSections;
-      }
-      state.categories = targetProf.categories.length ? targetProf.categories : defaultState().categories;
-      state.shortcuts = targetProf.shortcuts || [];
-      state.collapsedSections = targetProf.collapsedSections || {};
-      state.settings.activeProfileId = targetId;
-      state.settings.activeCategory = HB.constants.ALL_CATEGORIES;
-      state.settings.activeTab = 'board';
+      if (!applyProfileSwitch(targetId)) return;
       save();
       notify(wasOnUtilityTab ? ['profiles', 'categories', 'shortcuts', 'filter', 'tab'] : ['profiles', 'categories', 'shortcuts', 'filter']);
-      store.restoreIcons().then(() => HB.events.emit('icons:restored'));
+      store.restoreIcons()
+        .then(() => HB.events.emit('icons:restored'))
+        .catch(err => console.error('[store] icon restore failed', err));
     },
 
     addProfile(name, { color = '', emoji = '' } = {}) {
@@ -415,9 +484,11 @@
 
     deleteProfile(id) {
       if (state.profiles.length <= 1) return false;
-      if (state.settings.activeProfileId === id) {
+      const wasActive = state.settings.activeProfileId === id;
+      const wasOnUtilityTab = state.settings.activeTab !== 'board';
+      if (wasActive) {
         const next = state.profiles.find(p => p.id !== id);
-        if (next) store.switchProfile(next.id);
+        if (!next || !applyProfileSwitch(next.id)) return false;
       }
       state.profiles = state.profiles.filter(p => p.id !== id);
       let touchedTodos = false;
@@ -435,15 +506,27 @@
         }
       });
       save();
-      const topics = ['profiles'];
+      store.pruneIcons();
+      const topics = wasActive
+        ? (wasOnUtilityTab ? ['profiles', 'categories', 'shortcuts', 'filter', 'tab'] : ['profiles', 'categories', 'shortcuts', 'filter'])
+        : ['profiles'];
       if (touchedTodos) topics.push('todos');
       if (touchedNotes) topics.push('notes');
       notify(topics);
+      if (wasActive) {
+        store.restoreIcons()
+          .then(() => HB.events.emit('icons:restored'))
+          .catch(err => console.error('[store] icon restore failed', err));
+      }
       return true;
     },
 
+    normalizeCategory,
+    normalizeShortcut,
+    normalizeProfile,
     normalizeTodo,
-    normalizeNote
+    normalizeNote,
+    sanitize
   };
 
   HB.store = store;

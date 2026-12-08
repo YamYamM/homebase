@@ -1,27 +1,32 @@
 /* backup.js — export / import of all data as a JSON file. */
 (function () {
-  const HB = window.HB;
+  const HB = (window.HB = window.HB || {});
   const { byId, toast, download } = HB.dom;
 
   function exportBackup() {
     HB.toolbar?.closeCustomize();
-    const day = new Date().toISOString().slice(0, 10);
+    const day = HB.date.todayISO();
     download(`homepage-backup-${day}.json`, JSON.stringify(HB.store.exportData(), null, 2), 'application/json');
   }
 
   function mergeBoardItems(targetCategories, targetShortcuts, sourceCategories, sourceShortcuts) {
     const knownCategories = new Set(targetCategories.map(c => c.id));
     (sourceCategories || []).forEach(c => {
-      if (c && c.id && !knownCategories.has(c.id)) {
-        knownCategories.add(c.id);
-        targetCategories.push(c);
+      if (!c || typeof c !== 'object') return;
+      const norm = HB.store.normalizeCategory(c);
+      if (!knownCategories.has(norm.id)) {
+        knownCategories.add(norm.id);
+        targetCategories.push(norm);
       }
     });
+    const fallbackCatId = (targetCategories[0] && targetCategories[0].id) || 'cat-general';
     const knownUrls = new Set(targetShortcuts.map(sc => sc.url));
     (sourceShortcuts || []).forEach(sc => {
-      if (sc && sc.url && !knownUrls.has(sc.url)) {
-        knownUrls.add(sc.url);
-        targetShortcuts.push({ ...sc, id: HB.dom.uid('sc') });
+      const norm = HB.store.normalizeShortcut(sc, fallbackCatId);
+      if (norm && !knownUrls.has(norm.url)) {
+        knownUrls.add(norm.url);
+        if (!knownCategories.has(norm.categoryId)) norm.categoryId = fallbackCatId;
+        targetShortcuts.push({ ...norm, id: HB.dom.uid('sc') });
       }
     });
   }
@@ -68,12 +73,9 @@
             existing.shortcuts = Array.isArray(existing.shortcuts) ? existing.shortcuts : [];
             mergeBoardItems(existing.categories, existing.shortcuts, impProf.categories, impProf.shortcuts);
           } else {
-            s.profiles.push({
-              ...impProf,
-              categories: Array.isArray(impProf.categories) ? impProf.categories : [],
-              shortcuts: Array.isArray(impProf.shortcuts) ? impProf.shortcuts.map(sc => ({ ...sc, id: HB.dom.uid('sc') })) : [],
-              collapsedSections: impProf.collapsedSections && typeof impProf.collapsedSections === 'object' ? impProf.collapsedSections : {}
-            });
+            const normalized = HB.store.normalizeProfile(impProf);
+            normalized.shortcuts = normalized.shortcuts.map(sc => ({ ...sc, id: HB.dom.uid('sc') }));
+            s.profiles.push(normalized);
           }
         });
       }
@@ -114,11 +116,18 @@
         const knownHistory = new Set(s.settings.pomoHistory.map(keyOf));
         let addedHistory = false;
         importedHistory.forEach(rec => {
-          if (!rec || typeof rec !== 'object') return;
+          if (!rec || typeof rec !== 'object' || !Number.isFinite(Number(rec.completedAt))) return;
           const key = keyOf(rec);
           if (!knownHistory.has(key)) {
             knownHistory.add(key);
-            s.settings.pomoHistory.push(rec);
+            s.settings.pomoHistory.push({
+              id: rec.id || HB.dom.uid('pomo'),
+              completedAt: Number(rec.completedAt),
+              startedAt: Number(rec.startedAt) || Number(rec.completedAt),
+              durationSeconds: Math.max(0, Number(rec.durationSeconds) || 0),
+              taskId: typeof rec.taskId === 'string' ? rec.taskId : '',
+              taskTitle: typeof rec.taskTitle === 'string' ? rec.taskTitle : 'Unlinked focus session'
+            });
             addedHistory = true;
           }
         });
@@ -127,6 +136,8 @@
           s.settings.pomoHistory = s.settings.pomoHistory.slice(-HB.constants.POMO_HISTORY_LIMIT);
         }
       }
+
+      HB.store.sanitize(s);
     }, HB.constants.TOPICS);
   }
 
@@ -181,58 +192,51 @@
         const links = Array.from(doc.querySelectorAll('a[href]'));
         if (!links.length) throw new Error('No bookmarks found in HTML file');
 
-        const { categories, shortcuts } = HB.store.state;
-        const knownUrls = new Set(shortcuts.map(sc => sc.url));
-        const catByName = new Map(categories.map(c => [c.name.toLowerCase(), c]));
-        const fallbackCat = categories.find(c => c.isDefault) || categories[0];
-
         let addedCats = 0;
         let addedLinks = 0;
-        const newCats = [];
-        const newShortcuts = [];
 
-        links.forEach(a => {
-          const href = (a.getAttribute('href') || '').trim();
-          if (!/^https?:\/\//i.test(href) || knownUrls.has(href)) return;
-          knownUrls.add(href);
+        HB.store.update(s => {
+          const knownUrls = new Set(s.shortcuts.map(sc => sc.url));
+          const catByName = new Map(s.categories.map(c => [c.name.toLowerCase(), c]));
+          const fallbackCat = s.categories.find(c => c.isDefault) || s.categories[0];
+          const fallbackId = fallbackCat ? fallbackCat.id : 'cat-general';
+          const fallbackColor = (fallbackCat && fallbackCat.color) || HB.constants.SWATCHES[0];
 
-          // Find nearest folder <h3> above this <dt>
-          const dl = a.closest('dl');
-          const folderHeading = dl?.previousElementSibling?.tagName === 'H3' ? dl.previousElementSibling.textContent.trim() : '';
-          let cat = folderHeading ? catByName.get(folderHeading.toLowerCase()) : null;
-          if (folderHeading && !cat) {
-            cat = {
-              id: HB.dom.uid('cat'),
-              name: folderHeading,
-              emoji: '📁',
-              color: HB.constants.SWATCHES[(categories.length + addedCats) % HB.constants.SWATCHES.length],
-              hidden: false,
-              isDefault: false
-            };
-            catByName.set(folderHeading.toLowerCase(), cat);
-            newCats.push(cat);
-            addedCats++;
-          }
+          links.forEach(a => {
+            const href = HB.url.normalizeUrl(a.getAttribute('href') || '');
+            if (!href || !/^https?:\/\//i.test(href) || knownUrls.has(href)) return;
+            knownUrls.add(href);
 
-          newShortcuts.push({
-            id: HB.dom.uid('sc'),
-            title: (a.textContent || href).trim().slice(0, 80),
-            url: href,
-            desc: '',
-            categoryId: (cat || fallbackCat).id,
-            color: (cat || fallbackCat).color || '#38bdf8',
-            emoji: '',
-            iconData: '',
-            target: 'default'
+            const dl = a.closest('dl');
+            const folderHeading = dl?.previousElementSibling?.tagName === 'H3' ? dl.previousElementSibling.textContent.trim() : '';
+            let cat = folderHeading ? catByName.get(folderHeading.toLowerCase()) : null;
+            if (folderHeading && !cat) {
+              cat = HB.store.normalizeCategory({
+                id: HB.dom.uid('cat'),
+                name: folderHeading,
+                emoji: '📁',
+                color: HB.constants.SWATCHES[(s.categories.length) % HB.constants.SWATCHES.length]
+              });
+              catByName.set(folderHeading.toLowerCase(), cat);
+              s.categories.push(cat);
+              addedCats++;
+            }
+
+            const sc = HB.store.normalizeShortcut({
+              id: HB.dom.uid('sc'),
+              title: (a.textContent || href).trim().slice(0, 80),
+              url: href,
+              categoryId: cat ? cat.id : fallbackId,
+              color: (cat && cat.color) || fallbackColor
+            }, fallbackId);
+            if (sc) {
+              s.shortcuts.push(sc);
+              addedLinks++;
+            }
           });
-          addedLinks++;
-        });
+        }, ['categories', 'shortcuts']);
 
         if (!addedLinks) return toast('All bookmarks in this file are already present');
-        HB.store.update(s => {
-          s.categories.push(...newCats);
-          s.shortcuts.push(...newShortcuts);
-        }, ['categories', 'shortcuts']);
         toast(`Imported ${addedLinks} bookmark(s) in ${addedCats} new folder(s)`);
       } catch (err) {
         toast('Bookmark import failed: ' + err.message);
@@ -243,18 +247,22 @@
   }
 
   function init() {
-    byId('btnExport').onclick = exportBackup;
-    byId('btnImport').onclick = () => {
-      HB.toolbar?.closeCustomize();
-      byId('fileImport').click();
-    };
-    byId('fileImport').onchange = importBackup;
-    byId('btnImportBookmarks').onclick = () => {
-      HB.toolbar?.closeCustomize();
-      byId('fileImportBookmarks').click();
-    };
-    byId('fileImportBookmarks').onchange = importBookmarksHtml;
+    const btnExport = byId('btnExport');
+    const btnImport = byId('btnImport');
+    const fileImport = byId('fileImport');
+    const btnImportBookmarks = byId('btnImportBookmarks');
+    const fileImportBookmarks = byId('fileImportBookmarks');
+    if (btnExport) btnExport.onclick = exportBackup;
+    if (btnImport && fileImport) {
+      btnImport.onclick = () => { HB.toolbar?.closeCustomize(); fileImport.click(); };
+      fileImport.onchange = importBackup;
+    }
+    if (btnImportBookmarks && fileImportBookmarks) {
+      btnImportBookmarks.onclick = () => { HB.toolbar?.closeCustomize(); fileImportBookmarks.click(); };
+      fileImportBookmarks.onchange = importBookmarksHtml;
+    }
   }
 
+  HB.backup = { exportBackup };
   HB.app.register('backup', init);
 })();
