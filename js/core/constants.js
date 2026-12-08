@@ -8,8 +8,11 @@
   const HB = (window.HB = window.HB || {});
 
   HB.constants = {
-    STORAGE_KEY: 'offline_speed_dial_v4',        // unchanged so existing data keeps loading
+    STORAGE_KEY: 'offline_speed_dial_v4',        // legacy localStorage key (auto-migrated to IndexedDB)
     SCHEMA_VERSION: 9,
+    APP_DB_NAME: 'homebase_db',
+    APP_DB_VERSION: 1,
+    APP_STORES: ['meta', 'profiles', 'categories', 'shortcuts', 'notes', 'todos', 'pomoHistory'],
     ICON_DB_NAME: 'offline_speed_dial_icons',
     ICON_STORE: 'icons',
     ICON_BACKOFF_KEY: 'offline_speed_dial_icon_backoff_v1',

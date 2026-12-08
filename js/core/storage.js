@@ -1,9 +1,9 @@
 /* storage.js — the only place that touches localStorage and IndexedDB. */
 (function () {
   const HB = (window.HB = window.HB || {});
-  const { ICON_DB_NAME, ICON_STORE } = HB.constants;
+  const { APP_DB_NAME, APP_DB_VERSION, APP_STORES, ICON_DB_NAME, ICON_STORE } = HB.constants;
 
-  /* localStorage (JSON) */
+  /* localStorage (JSON) — used for lightweight prefs/backoff and IDB fallback */
   function getJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -118,5 +118,128 @@
     }
   };
 
-  HB.storage = { getJSON, setJSON, icons };
+  /* IndexedDB application database — normalized object stores with indexes */
+  let appDbPromise = null;
+  function openAppDb() {
+    if (!('indexedDB' in window)) return Promise.resolve(null);
+    if (!appDbPromise) {
+      appDbPromise = new Promise(resolve => {
+        try {
+          const req = indexedDB.open(APP_DB_NAME, APP_DB_VERSION);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains('meta')) {
+              db.createObjectStore('meta', { keyPath: 'key' });
+            }
+            if (!db.objectStoreNames.contains('profiles')) {
+              db.createObjectStore('profiles', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('categories')) {
+              const cats = db.createObjectStore('categories', { keyPath: ['profileId', 'id'] });
+              cats.createIndex('byProfile', 'profileId', { unique: false });
+            }
+            if (!db.objectStoreNames.contains('shortcuts')) {
+              const sc = db.createObjectStore('shortcuts', { keyPath: ['profileId', 'id'] });
+              sc.createIndex('byProfile', 'profileId', { unique: false });
+              sc.createIndex('byCategory', ['profileId', 'categoryId'], { unique: false });
+            }
+            if (!db.objectStoreNames.contains('notes')) {
+              const notes = db.createObjectStore('notes', { keyPath: 'id' });
+              notes.createIndex('byBoard', 'boardId', { unique: false });
+              notes.createIndex('byUpdated', 'updatedAt', { unique: false });
+            }
+            if (!db.objectStoreNames.contains('todos')) {
+              const todos = db.createObjectStore('todos', { keyPath: 'id' });
+              todos.createIndex('byBoard', 'boardId', { unique: false });
+            }
+            if (!db.objectStoreNames.contains('pomoHistory')) {
+              db.createObjectStore('pomoHistory', { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => {
+            const db = req.result;
+            db.onclose = () => { appDbPromise = null; };
+            db.onversionchange = () => { db.close(); appDbPromise = null; };
+            resolve(db);
+          };
+          req.onerror = () => { appDbPromise = null; resolve(null); };
+          req.onblocked = () => { appDbPromise = null; resolve(null); };
+        } catch {
+          appDbPromise = null;
+          resolve(null);
+        }
+      });
+    }
+    return appDbPromise;
+  }
+
+  const db = {
+    async readAll() {
+      const conn = await openAppDb();
+      if (!conn) return null;
+      return new Promise(resolve => {
+        try {
+          const tx = conn.transaction(APP_STORES, 'readonly');
+          const result = {};
+          APP_STORES.forEach(name => {
+            const req = tx.objectStore(name).getAll();
+            req.onsuccess = () => { result[name] = req.result || []; };
+          });
+          tx.oncomplete = () => resolve(result);
+          tx.onerror = tx.onabort = () => resolve(null);
+        } catch {
+          appDbPromise = null;
+          resolve(null);
+        }
+      });
+    },
+
+    async applyChanges(opsByStore) {
+      const storeNames = Object.keys(opsByStore).filter(name => {
+        const ops = opsByStore[name];
+        return ops && ((ops.puts && ops.puts.length) || (ops.deletes && ops.deletes.length));
+      });
+      if (!storeNames.length) return true;
+      const conn = await openAppDb();
+      if (!conn) return false;
+      return new Promise(resolve => {
+        try {
+          const tx = conn.transaction(storeNames, 'readwrite');
+          storeNames.forEach(name => {
+            const os = tx.objectStore(name);
+            const { puts = [], deletes = [] } = opsByStore[name];
+            deletes.forEach(key => os.delete(key));
+            puts.forEach(record => os.put(record));
+          });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = tx.onabort = () => resolve(false);
+        } catch {
+          appDbPromise = null;
+          resolve(false);
+        }
+      });
+    },
+
+    async replaceAll(recordsByStore) {
+      const conn = await openAppDb();
+      if (!conn) return false;
+      return new Promise(resolve => {
+        try {
+          const tx = conn.transaction(APP_STORES, 'readwrite');
+          APP_STORES.forEach(name => {
+            const os = tx.objectStore(name);
+            os.clear();
+            (recordsByStore[name] || []).forEach(record => os.put(record));
+          });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = tx.onabort = () => resolve(false);
+        } catch {
+          appDbPromise = null;
+          resolve(false);
+        }
+      });
+    }
+  };
+
+  HB.storage = { getJSON, setJSON, db, icons };
 })();

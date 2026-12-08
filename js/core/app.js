@@ -19,6 +19,7 @@
     async start() {
       if (started) return;
       started = true;
+      try { await HB.store.init(); } catch (err) { console.error('[app] store init failed', err); }
       features.forEach(({ name, init }) => {
         try { init(); } catch (err) { console.error(`[app] feature "${name}" failed to init`, err); }
       });

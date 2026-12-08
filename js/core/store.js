@@ -13,7 +13,7 @@
 (function () {
   const HB = (window.HB = window.HB || {});
   const {
-    STORAGE_KEY, SCHEMA_VERSION, TOPICS, POMO_MODE, UTILITY_TABS,
+    STORAGE_KEY, SCHEMA_VERSION, APP_STORES, TOPICS, POMO_MODE, UTILITY_TABS,
     THEMES, PATTERNS, DENSITIES, TODO_VIEWS, TODO_SORTS,
     NOTES_VIEWS, NOTES_SORTS, NOTE_MODES, TODO_RECURRENCE, SWATCHES
   } = HB.constants;
@@ -194,6 +194,19 @@
     };
   }
 
+  function normalizePomoItem(item) {
+    const raw = item && typeof item === 'object' ? item : {};
+    return {
+      ...raw,
+      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : HB.dom.uid('pomo'),
+      completedAt: Number(raw.completedAt) || 0,
+      startedAt: Number(raw.startedAt) || 0,
+      durationSeconds: Number(raw.durationSeconds) || 0,
+      taskId: typeof raw.taskId === 'string' ? raw.taskId : '',
+      taskTitle: typeof raw.taskTitle === 'string' ? raw.taskTitle : 'Unlinked focus session'
+    };
+  }
+
   function normalizeProfile(prof) {
     const raw = prof && typeof prof === 'object' ? prof : {};
     const categories = Array.isArray(raw.categories) ? raw.categories.map(normalizeCategory) : [];
@@ -268,6 +281,7 @@
     ['todos', 'pomoHistory', 'notes'].forEach(key => { if (!Array.isArray(state.settings[key])) state.settings[key] = []; });
     state.settings.todos = state.settings.todos.map(normalizeTodo);
     state.settings.notes = state.settings.notes.map(normalizeNote);
+    state.settings.pomoHistory = state.settings.pomoHistory.map(normalizePomoItem);
     if (!state.collapsedSections || typeof state.collapsedSections !== 'object' || Array.isArray(state.collapsedSections)) {
       state.collapsedSections = {};
     }
@@ -304,14 +318,169 @@
     if (!DENSITIES.includes(state.settings.density)) state.settings.density = 'cozy';
   }
 
-  function load() {
+  function loadFromLocalStorage() {
     const parsed = HB.storage.getJSON(STORAGE_KEY, null);
     return parsed && typeof parsed === 'object' ? normalize(parsed) : defaultState();
   }
 
-  let state = load();
+  let state = defaultState();
+  let useIndexedDb = false;
+  let lastSnapshot = null;
+  let writeQueue = Promise.resolve();
 
-  /** Serializable form. Icons are stored in IndexedDB, not in localStorage or exports. */
+  function recordKey(storeName, record) {
+    if (storeName === 'meta') return { raw: record.key, str: String(record.key) };
+    if (storeName === 'categories' || storeName === 'shortcuts') {
+      const raw = [record.profileId, record.id];
+      return { raw, str: JSON.stringify(raw) };
+    }
+    return { raw: record.id, str: String(record.id) };
+  }
+
+  /** Project the in-memory state into normalized per-store IndexedDB records. */
+  function toDbRecords() {
+    const snap = serialize({ withIcons: false });
+    const { notes = [], todos = [], pomoHistory = [], ...scalarSettings } = snap.settings;
+    const profiles = [];
+    const categories = [];
+    const shortcuts = [];
+
+    (snap.profiles || []).forEach((prof, pOrder) => {
+      profiles.push({
+        id: prof.id,
+        name: prof.name,
+        color: prof.color || '',
+        emoji: prof.emoji || '',
+        collapsedSections: prof.collapsedSections || {},
+        order: pOrder
+      });
+      (prof.categories || []).forEach((cat, cOrder) => {
+        categories.push({ ...cat, profileId: prof.id, order: cOrder });
+      });
+      (prof.shortcuts || []).forEach((sc, sOrder) => {
+        shortcuts.push({ ...sc, profileId: prof.id, order: sOrder });
+      });
+    });
+
+    return {
+      meta: [
+        { key: 'schema', value: SCHEMA_VERSION },
+        { key: 'settings', value: scalarSettings }
+      ],
+      profiles,
+      categories,
+      shortcuts,
+      notes: notes.map((n, order) => ({ ...n, order })),
+      todos: todos.map((t, order) => ({ ...t, order })),
+      pomoHistory: pomoHistory.map((h, order) => ({ ...h, order }))
+    };
+  }
+
+  function stripOrder({ order, profileId, ...rest }) {
+    return rest;
+  }
+
+  function byOrder(a, b) {
+    return (Number(a.order) || 0) - (Number(b.order) || 0);
+  }
+
+  /** Reconstruct state from normalized IndexedDB object stores. */
+  function fromDbRecords(rows) {
+    const metaMap = new Map((rows.meta || []).map(m => [m.key, m.value]));
+    const savedSchema = Number(metaMap.get('schema')) || SCHEMA_VERSION;
+    const scalarSettings = metaMap.get('settings') || {};
+
+    const catsByProfile = new Map();
+    [...(rows.categories || [])].sort(byOrder).forEach(cat => {
+      if (!catsByProfile.has(cat.profileId)) catsByProfile.set(cat.profileId, []);
+      catsByProfile.get(cat.profileId).push(stripOrder(cat));
+    });
+
+    const scByProfile = new Map();
+    [...(rows.shortcuts || [])].sort(byOrder).forEach(sc => {
+      if (!scByProfile.has(sc.profileId)) scByProfile.set(sc.profileId, []);
+      scByProfile.get(sc.profileId).push(stripOrder(sc));
+    });
+
+    const profiles = [...(rows.profiles || [])].sort(byOrder).map(p => ({
+      id: p.id,
+      name: p.name,
+      color: p.color || '',
+      emoji: p.emoji || '',
+      collapsedSections: p.collapsedSections || {},
+      categories: catsByProfile.get(p.id) || [],
+      shortcuts: scByProfile.get(p.id) || []
+    }));
+
+    const activeProf = profiles.find(p => p.id === scalarSettings.activeProfileId) || profiles[0];
+    const parsed = {
+      schema: savedSchema,
+      categories: activeProf ? activeProf.categories : [],
+      shortcuts: activeProf ? activeProf.shortcuts : [],
+      collapsedSections: activeProf ? activeProf.collapsedSections : {},
+      profiles,
+      settings: {
+        ...scalarSettings,
+        notes: [...(rows.notes || [])].sort(byOrder).map(stripOrder),
+        todos: [...(rows.todos || [])].sort(byOrder).map(stripOrder),
+        pomoHistory: [...(rows.pomoHistory || [])].sort(byOrder).map(stripOrder)
+      }
+    };
+
+    return { state: normalize(parsed), needsSave: savedSchema < SCHEMA_VERSION };
+  }
+
+  function buildSnapshot(recordsByStore) {
+    const snap = {};
+    APP_STORES.forEach(name => {
+      const map = new Map();
+      (recordsByStore[name] || []).forEach(record => {
+        const { raw, str } = recordKey(name, record);
+        map.set(str, { raw, json: JSON.stringify(record) });
+      });
+      snap[name] = map;
+    });
+    return snap;
+  }
+
+  function diffRecords(prevSnap, nextRecords) {
+    const ops = {};
+    let hasOps = false;
+    APP_STORES.forEach(name => {
+      const prevMap = prevSnap ? prevSnap[name] : new Map();
+      const puts = [];
+      const deletes = [];
+      const seen = new Set();
+
+      (nextRecords[name] || []).forEach(record => {
+        const { str } = recordKey(name, record);
+        seen.add(str);
+        const json = JSON.stringify(record);
+        const prev = prevMap.get(str);
+        if (!prev || prev.json !== json) puts.push(record);
+      });
+
+      prevMap.forEach((entry, str) => {
+        if (!seen.has(str)) deletes.push(entry.raw);
+      });
+
+      if (puts.length || deletes.length) {
+        ops[name] = { puts, deletes };
+        hasOps = true;
+      }
+    });
+    return hasOps ? ops : null;
+  }
+
+  function enqueueDbWrite(fn) {
+    writeQueue = writeQueue.then(fn).catch(err => {
+      console.error('[store] IndexedDB write failed', err);
+      HB.dom.toast('Storage warning: could not persist settings.');
+    });
+    return writeQueue;
+  }
+
+  /** Serializable form. Icons are stored in IndexedDB, not in exports. */
   function serialize({ withIcons = false } = {}) {
     const stripIcons = list => withIcons ? list : list.map(({ iconData, ...rest }) => rest);
     const activeId = state.settings.activeProfileId;
@@ -350,12 +519,50 @@
   }
 
   function save() {
+    if (useIndexedDb) {
+      const nextRecords = toDbRecords();
+      const ops = diffRecords(lastSnapshot, nextRecords);
+      lastSnapshot = buildSnapshot(nextRecords);
+      if (!ops) return;
+      enqueueDbWrite(async () => {
+        const ok = await HB.storage.db.applyChanges(ops);
+        if (!ok) throw new Error('applyChanges returned false');
+      });
+      return;
+    }
     try {
       HB.storage.setJSON(STORAGE_KEY, serialize());
     } catch (err) {
       console.error('[store] save failed', err);
       HB.dom.toast('Storage warning: could not persist settings.');
     }
+  }
+
+  async function init() {
+    const rows = await HB.storage.db.readAll();
+    if (!rows) {
+      useIndexedDb = false;
+      state = loadFromLocalStorage();
+      return;
+    }
+    useIndexedDb = true;
+    const hasSchema = (rows.meta || []).some(m => m.key === 'schema');
+    if (hasSchema) {
+      const loaded = fromDbRecords(rows);
+      state = loaded.state;
+      lastSnapshot = buildSnapshot(toDbRecords());
+      if (loaded.needsSave) save();
+      return;
+    }
+    // First run on IndexedDB: migrate any existing localStorage data, or seed defaults.
+    state = loadFromLocalStorage();
+    const initialRecords = toDbRecords();
+    const ok = await HB.storage.db.replaceAll(initialRecords);
+    if (!ok) {
+      useIndexedDb = false;
+      return;
+    }
+    lastSnapshot = buildSnapshot(initialRecords);
   }
 
   function notify(topics) {
@@ -384,6 +591,11 @@
 
   const store = {
     get state() { return state; },
+    get storageMode() { return useIndexedDb ? 'indexeddb' : 'localStorage'; },
+
+    init,
+
+    flush() { return writeQueue; },
 
     update(mutator, topics = []) {
       mutator(state);
@@ -412,7 +624,16 @@
     replace(next) {
       state = normalize(next);
       persistInlineIcons();
-      save();
+      if (useIndexedDb) {
+        const records = toDbRecords();
+        lastSnapshot = buildSnapshot(records);
+        enqueueDbWrite(async () => {
+          const ok = await HB.storage.db.replaceAll(records);
+          if (!ok) throw new Error('replaceAll returned false');
+        });
+      } else {
+        save();
+      }
       store.pruneIcons();
       notify(TOPICS);
       HB.events.emit('store:replaced');
