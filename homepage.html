@@ -30,26 +30,11 @@
     </div><!-- /.sidebar-scroll -->
 
     <div class="sidebar-footer">
-      <button class="sidebar-collapse-btn" id="btnCollapseSidebar" type="button" aria-label="Collapse sidebar"><span class="collapse-glyph">«</span><span class="sidebar-footer-label">Collapse sidebar</span></button>
-    </div>
-  </aside>
-  <div class="main-shell">
-  <div class="container">
-  <header class="topbar">
-    <div class="clock-block">
-      <div class="clock-time" id="clockTime">--:--:--</div>
-      <div class="clock-date" id="clockDate">Loading date...</div>
-    </div>
-
-    <div class="toolbar">
-      <button class="btn btn-primary" id="btnAddShortcut" type="button">+ Add Shortcut</button>
-      <select class="select-pill" id="selProfile" title="Switch Board / Profile" aria-label="Board Profile"></select>
-      <button class="btn" id="btnToggleGroup" type="button">Group: Off</button>
-      <button class="btn" id="btnToggleTarget" type="button">Open: Same Tab</button>
-      <button class="btn" id="btnCommandPalette" type="button" title="Command Palette (Cmd/Ctrl+K)">⌘K</button>
-
       <div class="customize-wrap" id="customizeWrap">
-        <button class="btn" id="btnCustomize" type="button" aria-expanded="false" aria-controls="customizePopover">⚙ Customize ▾</button>
+        <button class="sidebar-collapse-btn sidebar-customize-btn" id="btnCustomize" type="button" aria-expanded="false" aria-controls="customizePopover" title="Customize">
+          <span class="collapse-glyph" aria-hidden="true">⚙</span>
+          <span class="sidebar-footer-label">Customize</span>
+        </button>
         <div class="customize-popover" id="customizePopover" role="region" aria-label="Customize appearance and data">
           <div class="customize-section">
             <div class="customize-label">Appearance</div>
@@ -60,7 +45,6 @@
                 <option value="paper">Warm Paper</option>
                 <option value="nord">Nord</option>
                 <option value="oled">OLED Black</option>
-                <option value="forest">Forest</option>
               </select>
             </label>
             <label class="customize-field">
@@ -83,10 +67,10 @@
           </div>
           <div class="customize-divider"></div>
           <div class="customize-section">
-            <div class="customize-label">Boards</div>
+            <div class="customize-label">Boards &amp; Categories</div>
             <div class="customize-actions">
-              <button class="btn btn-sm" id="btnNewProfile" type="button">+ New Board</button>
-              <button class="btn btn-sm btn-danger" id="btnDeleteProfile" type="button">Delete Board</button>
+              <button class="btn btn-sm" id="btnManageBoards" type="button">Manage Boards</button>
+              <button class="btn btn-sm" id="btnManageCats" type="button">Manage Categories</button>
             </div>
           </div>
           <div class="customize-divider"></div>
@@ -102,10 +86,30 @@
           </div>
         </div>
       </div>
-      <input type="file" id="fileImport" accept=".json" hidden />
-      <input type="file" id="fileImportBookmarks" accept=".html,.htm" hidden />
+      <button class="sidebar-collapse-btn" id="btnCollapseSidebar" type="button" aria-label="Collapse sidebar"><span class="collapse-glyph">«</span><span class="sidebar-footer-label">Collapse sidebar</span></button>
+    </div>
+  </aside>
+  <div class="main-shell">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="clock-block">
+        <div class="clock-time" id="clockTime">--:--:--</div>
+        <div class="clock-date" id="clockDate">Loading date...</div>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn btn-primary" id="btnAddShortcut" type="button">+ Add Shortcut</button>
+        <button class="btn" id="btnToggleGroup" type="button">Group: Off</button>
+        <button class="btn" id="btnToggleTarget" type="button">Open: Same Tab</button>
+        <button class="btn" id="btnCommandPalette" type="button" title="Command Palette (Cmd/Ctrl+K)">⌘K</button>
+        <input type="file" id="fileImport" accept=".json" hidden />
+        <input type="file" id="fileImportBookmarks" accept=".html,.htm" hidden />
+      </div>
     </div>
   </header>
+  <div class="container">
+
+  <div class="board-tabs" id="boardTabs" role="tablist" aria-label="Boards"></div>
 
   <div class="search-row">
     <div class="search-wrap">
@@ -207,7 +211,7 @@
         <div class="accordion-body">
           <div class="form-group">
             <label>Custom Emoji or Short Badge Text</label>
-            <input type="text" class="form-control" id="scEmoji" placeholder="Leave blank for cached favicon or monogram" maxlength="4" />
+            <input type="text" class="form-control" id="scEmoji" placeholder="Leave blank for cached favicon or monogram" maxlength="8" />
             <div class="emoji-grid" id="emojiQuickPicks"></div>
           </div>
 
@@ -231,6 +235,30 @@
   </div>
 </div>
 
+<!-- Manage Boards Modal -->
+<div class="modal-backdrop" id="boardModal" role="dialog" aria-modal="true" aria-labelledby="boardModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="boardModalTitle">Manage Boards</h2>
+      <button class="icon-btn" id="closeBoardModal" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <div class="cat-add-bar">
+      <button type="button" class="cat-color-btn" id="btnNewBoardColor" title="Choose board color" aria-label="Choose board color"></button>
+      <button type="button" class="cat-emoji-btn empty" id="btnNewBoardEmoji" title="Choose board emoji" aria-label="Choose board emoji">😀</button>
+      <input type="text" class="form-control" id="newBoardInput" placeholder="New board name (e.g. Work, Homelab)" aria-label="New board name" />
+      <button type="button" class="btn btn-primary" id="btnAddBoard">+ Add</button>
+    </div>
+
+    <div class="cat-manage-list" id="boardManageList"></div>
+    <div class="cat-picker-popover" id="boardPickerPopover" role="dialog" aria-hidden="true"></div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" id="doneBoardModal">Done</button>
+    </div>
+  </div>
+</div>
+
 <!-- Manage Categories Modal -->
 <div class="modal-backdrop" id="categoryModal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
   <div class="modal">
@@ -239,18 +267,15 @@
       <button class="icon-btn" id="closeCategoryModal" type="button" aria-label="Close">✕</button>
     </div>
 
-    <div class="form-row" style="align-items:end;">
-      <div class="form-group" style="margin-bottom:0;">
-        <label>New Category (optional emoji prefix)</label>
-        <input type="text" class="form-control" id="newCatInput" placeholder="e.g. 🚀 DevOps" />
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <input type="color" id="newCatColor" value="#38bdf8" style="width:40px;height:36px;border:none;background:none;cursor:pointer;" />
-        <button type="button" class="btn btn-primary" id="btnAddCategory" style="flex:1;">Add Category</button>
-      </div>
+    <div class="cat-add-bar">
+      <button type="button" class="cat-color-btn" id="btnNewCatColor" title="Choose category color" aria-label="Choose category color"></button>
+      <button type="button" class="cat-emoji-btn empty" id="btnNewCatEmoji" title="Choose category emoji" aria-label="Choose category emoji">😀</button>
+      <input type="text" class="form-control" id="newCatInput" placeholder="New category name (e.g. DevOps)" aria-label="New category name" />
+      <button type="button" class="btn btn-primary" id="btnAddCategory">+ Add</button>
     </div>
 
     <div class="cat-manage-list" id="catManageList"></div>
+    <div class="cat-picker-popover" id="catPickerPopover" role="dialog" aria-hidden="true"></div>
 
     <div class="modal-footer">
       <button type="button" class="btn btn-primary" id="doneCategoryModal">Done</button>
@@ -299,7 +324,10 @@
 
 <!-- Tools: one file each. Add a tool = add a file + one line here. -->
 <script src="js/tools/registry.js"></script>
+<script src="js/tools/notes/model.js"></script>
+<script src="js/tools/notes/markdown.js"></script>
 <script src="js/tools/notes.js"></script>
+<script src="js/tools/todos/model.js"></script>
 <script src="js/tools/todos.js"></script>
 <script src="js/tools/json.js"></script>
 <script src="js/tools/diff.js"></script>

@@ -55,6 +55,8 @@
 
     const actions = [
       { title: 'Add New Shortcut', search: 'add shortcut new create', run: () => HB.shortcutModal.open() },
+      { title: 'Open Todos / Add Task', search: 'open todos tasks quick add', run: () => { HB.store.setActiveTab('todos'); setTimeout(() => byId('todoQuickInput')?.focus(), 0); } },
+      { title: 'Manage Boards', search: 'manage boards profiles tabs edit', run: () => HB.toolbar.openBoardManager() },
       { title: 'Manage Categories', search: 'manage categories edit', run: () => HB.categories.openManager() },
       { title: `Toggle Group by Category (${settings.groupByCategory ? 'On' : 'Off'})`, search: 'toggle group category', run: () => byId('btnToggleGroup').click() },
       { title: `Toggle Open Target (${settings.openNewTab ? 'New Tab' : 'Same Tab'})`, search: 'toggle open target tab', run: () => byId('btnToggleTarget').click() },
@@ -63,7 +65,69 @@
     ];
     actions.forEach(a => items.push({ kind: 'Action', ...a }));
 
-    return q ? items.filter(it => it.search.includes(q)) : items.slice(0, 18);
+    const activeTodos = (settings.todos || []).filter(t => !t.done);
+    activeTodos.forEach(todo => {
+      const tagStr = (todo.tags || []).map(t => `#${t}`).join(' ');
+      items.push({
+        kind: 'Todo',
+        title: `✓ Complete: ${todo.text}`,
+        search: `todo task complete done ${todo.text} ${tagStr}`.toLowerCase(),
+        run: () => {
+          if (!HB.todosModel?.applyToggleDone) return;
+          const today = HB.todosModel.todayISO();
+          const result = HB.todosModel.applyToggleDone(todo, true, today);
+          HB.store.update(s => {
+            const idx = s.settings.todos.findIndex(t => t.id === todo.id);
+            if (idx !== -1) s.settings.todos[idx] = result.nextTodo;
+          }, ['todos']);
+          HB.dom.toast(result.advanced ? `Completed · Next due ${result.nextDueDate}` : `Completed "${todo.text}"`);
+        }
+      });
+      if (HB.pomodoro?.focusTask) {
+        items.push({
+          kind: 'Focus',
+          title: `🍅 Focus: ${todo.text}`,
+          search: `focus pomodoro todo task ${todo.text} ${tagStr}`.toLowerCase(),
+          run: () => HB.pomodoro.focusTask(todo.id)
+        });
+      }
+    });
+
+    const filtered = q ? items.filter(it => it.search.includes(q)) : items.slice(0, 18);
+
+    if (q) {
+      const stripped = query.trim().replace(/^(?:todo|task)\s+/i, '').trim();
+      if (stripped && HB.todosModel?.parseQuickAdd) {
+        const today = HB.todosModel.todayISO();
+        const parsed = HB.todosModel.parseQuickAdd(stripped, { profiles, today });
+        const createItem = {
+          kind: 'New Todo',
+          title: `+ Add Todo: "${parsed.text}"`,
+          search: q,
+          run: () => {
+            const newTodo = HB.store.normalizeTodo({
+              id: HB.dom.uid('todo'),
+              text: parsed.text,
+              done: false,
+              createdAt: Date.now(),
+              priority: parsed.priority,
+              dueDate: parsed.dueDate,
+              myDayDate: parsed.myDay ? today : '',
+              recurrence: parsed.recurrence,
+              tags: parsed.tags,
+              boardId: parsed.boardId,
+              pomoTarget: parsed.pomoTarget
+            });
+            HB.store.update(s => { s.settings.todos.unshift(newTodo); }, ['todos']);
+            HB.dom.toast(`Added "${newTodo.text}"`);
+          }
+        };
+        if (/^(?:todo|task)\s+/i.test(query.trim()) || !filtered.length) filtered.unshift(createItem);
+        else filtered.push(createItem);
+      }
+    }
+
+    return filtered;
   }
 
   function renderList() {

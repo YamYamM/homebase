@@ -21,8 +21,8 @@ An offline-first personal homepage, speed-dial launcher, and developer workspace
 - **4 Background Patterns**: Grid, Dots, Mesh, Solid
 
 ### Sidebar Workspace & Pomodoro
-- **Pomodoro Timer**: Configurable focus/break/long-break intervals, task linking from Mini-Todos, Web Audio alarm sounds, and session history.
-- **Productivity Tools**: Notes / Scratchpad, Mini-Todos.
+- **Pomodoro Timer**: Configurable focus/break/long-break intervals, two-way task linking with Todos, Web Audio alarm sounds, and session history.
+- **Productivity Tools**: Multi-note Markdown Workspace (collapsible split-view sidebar, `Write` / `Split` / `Preview` modes, interactive `- [ ]` checklists, copyable code blocks, `[[Wiki Links]]` with backlinks, inline `#tags`, Board linking, 1-click Daily Notes & starter templates, `.md` export, and Undo), Todos (with natural-language quick-add, priorities, due dates, recurrence, subtasks, notes, Smart Views, Calendar view, drag reordering, and Undo).
 - **Developer Tools**: JSON Formatter, Text Diff, JWT Inspector, Regex Tester, Color & WCAG Contrast Checker, Cron Parser.
 - **Utilities**: Base64 / URL Encoder, Timestamp Converter, UUID / Password Generator, Hash Generator (`SHA-1`/`256`/`384`/`512`), Unit & Timezone Converter.
 
@@ -37,6 +37,7 @@ An offline-first personal homepage, speed-dial launcher, and developer workspace
 | `/` | Focus search bar |
 | `Cmd/Ctrl + K` | Open Command Palette |
 | `n` | Add new shortcut |
+| `t` | Open Todos & focus quick-add |
 | `1` – `9` | Open shortcut #1–#9 |
 | `Shift + Arrow` | Move focused card on the grid |
 | `Esc` | Close active menu, modal, tool panel, or clear search |

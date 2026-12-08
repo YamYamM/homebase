@@ -8,6 +8,7 @@
     return !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
   };
   const hasOverlayOpen = () => !!document.querySelector('.modal-backdrop.open') || HB.sidebar.isToolOpen();
+  const isBoardView = () => (HB.store.state.settings.activeTab || 'board') === 'board';
 
   const BINDINGS = [
     {
@@ -33,10 +34,18 @@
         if (document.activeElement === byId('searchInput')) HB.grid.clearSearch();
       }
     },
-    { keys: e => e.key === '/' && !hasOverlayOpen(), preventDefault: true, run: () => byId('searchInput').focus() },
+    { keys: e => e.key === '/' && !hasOverlayOpen() && isBoardView(), preventDefault: true, run: () => byId('searchInput').focus() },
     { keys: e => e.key.toLowerCase() === 'n' && !hasOverlayOpen(), preventDefault: true, run: () => HB.shortcutModal.open() },
     {
-      keys: e => /^[1-9]$/.test(e.key) && !hasOverlayOpen(),
+      keys: e => e.key.toLowerCase() === 't' && !hasOverlayOpen(),
+      preventDefault: true,
+      run: () => {
+        HB.store.setActiveTab('todos');
+        setTimeout(() => byId('todoQuickInput')?.focus(), 0);
+      }
+    },
+    {
+      keys: e => /^[1-9]$/.test(e.key) && !hasOverlayOpen() && isBoardView(),
       run(e) {
         const card = $$('#gridContainer .card')[Number(e.key) - 1];
         if (card) card.click();

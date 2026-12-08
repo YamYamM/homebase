@@ -9,26 +9,135 @@
     download(`homepage-backup-${day}.json`, JSON.stringify(HB.store.exportData(), null, 2), 'application/json');
   }
 
-  /** Merge: add categories/shortcuts that aren't already present (by id / URL). */
+  function mergeBoardItems(targetCategories, targetShortcuts, sourceCategories, sourceShortcuts) {
+    const knownCategories = new Set(targetCategories.map(c => c.id));
+    (sourceCategories || []).forEach(c => {
+      if (c && c.id && !knownCategories.has(c.id)) {
+        knownCategories.add(c.id);
+        targetCategories.push(c);
+      }
+    });
+    const knownUrls = new Set(targetShortcuts.map(sc => sc.url));
+    (sourceShortcuts || []).forEach(sc => {
+      if (sc && sc.url && !knownUrls.has(sc.url)) {
+        knownUrls.add(sc.url);
+        targetShortcuts.push({ ...sc, id: HB.dom.uid('sc') });
+      }
+    });
+  }
+
+  function summarizeBackup(imported) {
+    const activeId = imported.settings?.activeProfileId;
+    const profiles = Array.isArray(imported.profiles) && imported.profiles.length ? imported.profiles : null;
+    let shortcutCount = imported.shortcuts.length;
+    if (profiles) {
+      shortcutCount = profiles.reduce((sum, p) => {
+        const list = p.id === activeId ? imported.shortcuts : (Array.isArray(p.shortcuts) ? p.shortcuts : []);
+        return sum + list.length;
+      }, 0);
+    }
+    const boardCount = profiles ? profiles.length : 1;
+    const noteCount = Array.isArray(imported.settings?.notes)
+      ? imported.settings.notes.length
+      : (typeof imported.settings?.notes === 'string' && imported.settings.notes.trim() ? 1 : 0);
+    const todoCount = Array.isArray(imported.settings?.todos) ? imported.settings.todos.length : 0;
+
+    const parts = [`${shortcutCount} shortcut(s)`];
+    if (boardCount > 1) parts[0] += ` across ${boardCount} board(s)`;
+    if (noteCount) parts.push(`${noteCount} note(s)`);
+    if (todoCount) parts.push(`${todoCount} task(s)`);
+    return `Found ${parts.join(', ')}. Replace everything (including settings) or merge items into your current setup?`;
+  }
+
+  /** Merge: add boards/categories/shortcuts/todos/notes/pomo history that aren't already present. */
   function merge(imported) {
     HB.store.update(s => {
-      const knownCategories = new Set(s.categories.map(c => c.id));
-      (imported.categories || []).forEach(c => { if (!knownCategories.has(c.id)) s.categories.push(c); });
-      const knownUrls = new Set(s.shortcuts.map(sc => sc.url));
-      imported.shortcuts.forEach(sc => {
-        if (!knownUrls.has(sc.url)) s.shortcuts.push({ ...sc, id: HB.dom.uid('sc') });
+      mergeBoardItems(s.categories, s.shortcuts, imported.categories, imported.shortcuts);
+
+      const importedActiveId = imported.settings?.activeProfileId;
+      if (Array.isArray(imported.profiles)) {
+        imported.profiles.forEach(impProf => {
+          if (!impProf || !impProf.id || impProf.id === importedActiveId) return;
+          if (impProf.id === s.settings.activeProfileId) {
+            mergeBoardItems(s.categories, s.shortcuts, impProf.categories, impProf.shortcuts);
+            return;
+          }
+          const existing = s.profiles.find(p => p.id === impProf.id);
+          if (existing) {
+            existing.categories = Array.isArray(existing.categories) ? existing.categories : [];
+            existing.shortcuts = Array.isArray(existing.shortcuts) ? existing.shortcuts : [];
+            mergeBoardItems(existing.categories, existing.shortcuts, impProf.categories, impProf.shortcuts);
+          } else {
+            s.profiles.push({
+              ...impProf,
+              categories: Array.isArray(impProf.categories) ? impProf.categories : [],
+              shortcuts: Array.isArray(impProf.shortcuts) ? impProf.shortcuts.map(sc => ({ ...sc, id: HB.dom.uid('sc') })) : [],
+              collapsedSections: impProf.collapsedSections && typeof impProf.collapsedSections === 'object' ? impProf.collapsedSections : {}
+            });
+          }
+        });
+      }
+
+      const knownTodoIds = new Set(s.settings.todos.map(t => t.id));
+      (imported.settings?.todos || []).forEach(todo => {
+        const normalized = HB.store.normalizeTodo(todo);
+        if (!knownTodoIds.has(normalized.id)) {
+          knownTodoIds.add(normalized.id);
+          s.settings.todos.push(normalized);
+        }
       });
+
+      const importedNotes = imported.settings?.notes;
+      if (Array.isArray(importedNotes)) {
+        const knownNoteIds = new Set(s.settings.notes.map(n => n.id));
+        importedNotes.forEach(note => {
+          const normalized = HB.store.normalizeNote(note);
+          if (!knownNoteIds.has(normalized.id)) {
+            knownNoteIds.add(normalized.id);
+            s.settings.notes.push(normalized);
+          }
+        });
+      } else if (typeof importedNotes === 'string' && importedNotes.trim()) {
+        const exists = s.settings.notes.some(n => n.content === importedNotes);
+        if (!exists) {
+          s.settings.notes.push(HB.store.normalizeNote({
+            title: 'Imported Scratchpad',
+            content: importedNotes,
+            pinned: true
+          }));
+        }
+      }
+
+      const importedHistory = imported.settings?.pomoHistory;
+      if (Array.isArray(importedHistory) && importedHistory.length) {
+        const keyOf = rec => rec.id || `${rec.completedAt}:${rec.durationSeconds}`;
+        const knownHistory = new Set(s.settings.pomoHistory.map(keyOf));
+        let addedHistory = false;
+        importedHistory.forEach(rec => {
+          if (!rec || typeof rec !== 'object') return;
+          const key = keyOf(rec);
+          if (!knownHistory.has(key)) {
+            knownHistory.add(key);
+            s.settings.pomoHistory.push(rec);
+            addedHistory = true;
+          }
+        });
+        if (addedHistory) {
+          s.settings.pomoHistory.sort((a, b) => (Number(a.completedAt) || 0) - (Number(b.completedAt) || 0));
+          s.settings.pomoHistory = s.settings.pomoHistory.slice(-HB.constants.POMO_HISTORY_LIMIT);
+        }
+      }
     }, HB.constants.TOPICS);
   }
 
   function replace(imported) {
-    const { settings, categories } = HB.store.state;
     HB.store.replace({
-      categories: imported.categories || categories,
+      schema: imported.schema,
+      categories: imported.categories,
       shortcuts: imported.shortcuts,
-      settings: { ...settings, ...(imported.settings || {}) },
+      settings: imported.settings,
       collapsedSections: imported.collapsedSections,
-      schema: imported.schema
+      profiles: imported.profiles
     });
   }
 
@@ -39,10 +148,12 @@
     reader.onload = async () => {
       try {
         const imported = JSON.parse(reader.result);
-        if (!Array.isArray(imported.shortcuts)) throw new Error('Invalid backup format');
+        if (!imported || typeof imported !== 'object' || !Array.isArray(imported.shortcuts)) {
+          throw new Error('Invalid backup format');
+        }
         const mode = await HB.dom.dialog({
           title: 'Import Backup',
-          message: `Found ${imported.shortcuts.length} shortcut(s). Replace existing items or merge with your current setup?`,
+          message: summarizeBackup(imported),
           buttons: [
             { label: 'Cancel', value: null },
             { label: 'Merge', value: 'merge' },

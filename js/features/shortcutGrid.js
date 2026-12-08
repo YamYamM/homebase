@@ -11,6 +11,7 @@
 
   const DRAG_THRESHOLD = 6;
   const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+  let activeTabCleanup = null;
 
   /* ---------------- Filtering ---------------- */
 
@@ -28,8 +29,55 @@
 
   /* ---------------- Rendering ---------------- */
 
+  function syncBoardChrome(isBoard) {
+    const searchRow = document.querySelector('.search-row');
+    const categoryBar = byId('categoryBar');
+    if (searchRow) {
+      searchRow.hidden = !isBoard;
+      searchRow.style.display = isBoard ? '' : 'none';
+    }
+    if (categoryBar) {
+      categoryBar.hidden = !isBoard;
+      categoryBar.style.display = isBoard ? '' : 'none';
+    }
+  }
+
+  function renderUtilityTab(container, tabId) {
+    const tool = HB.tools?.get(tabId);
+    if (!tool) return;
+    const body = h('div', { class: 'tab-tool-body' });
+    const surface = h('section', { class: 'tab-tool-surface', 'aria-label': tool.title },
+      h('header', { class: 'tab-tool-header' },
+        h('span', { class: 'tab-tool-icon', 'aria-hidden': 'true', text: tool.icon }),
+        h('h2', { class: 'tab-tool-title', text: tool.title })
+      ),
+      body
+    );
+    container.appendChild(surface);
+    const cleanup = tool.render(body, {
+      root: body,
+      store: HB.store,
+      events: HB.events,
+      dom: HB.dom,
+      setBadge: () => {}
+    });
+    if (typeof cleanup === 'function') activeTabCleanup = cleanup;
+  }
+
   function render() {
+    if (activeTabCleanup) {
+      activeTabCleanup();
+      activeTabCleanup = null;
+    }
     const container = clear(byId('gridContainer'));
+    const activeTab = state().settings.activeTab || 'board';
+    const isBoard = activeTab === 'board';
+    syncBoardChrome(isBoard);
+    if (!isBoard) {
+      renderUtilityTab(container, activeTab);
+      return;
+    }
+
     const items = visibleShortcuts();
     const { settings, categories, shortcuts } = state();
     const hasQuery = !!byId('searchInput').value.trim();
@@ -87,25 +135,35 @@
     } else {
       container.appendChild(buildGrid(items, settings.activeCategory));
     }
-    layoutAll(false);
+    layoutAll();
   }
 
   function renderSection(cat, items) {
     const collapsed = !!state().collapsedSections[cat.id];
-    const section = h('section', { class: 'section-group', dataset: { categoryId: cat.id } },
-      h('div', { class: 'section-header' },
+    const header = h('div', { class: 'section-header' },
+      h('div', { class: 'section-header-left' },
+        h('span', { class: 'section-drag-handle', title: 'Drag group to reorder', 'aria-hidden': 'true', text: '⋮⋮' }),
         h('button', {
           class: 'section-title-btn', type: 'button',
-          onclick: () => { HB.store.update(s => { s.collapsedSections[cat.id] = !collapsed; }); render(); }
+          onclick: () => {
+            if (section.dataset.dragMoved === 'true') {
+              section.dataset.dragMoved = 'false';
+              return;
+            }
+            HB.store.update(s => { s.collapsedSections[cat.id] = !collapsed; });
+            render();
+          }
         },
           h('span', { text: collapsed ? '▸' : '▾' }),
           h('span', { class: 'cat-dot', style: { background: cat.color } }),
           h('span', { text: `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name}` }),
           h('span', { style: 'color:var(--text-dim);font-weight:400;', text: `(${items.length})` })
-        ),
-        h('button', { class: 'btn btn-sm', type: 'button', text: '+ Add here', onclick: () => HB.shortcutModal.open(null, cat.id) })
-      )
+        )
+      ),
+      h('button', { class: 'btn btn-sm', type: 'button', text: '+ Add here', onclick: () => HB.shortcutModal.open(null, cat.id) })
     );
+    const section = h('section', { class: 'section-group', dataset: { categoryId: cat.id } }, header);
+    header.addEventListener('pointerdown', event => beginGroupDrag(event, section, cat));
     if (!collapsed) section.appendChild(buildGrid(items, cat.id));
     return section;
   }
@@ -269,7 +327,7 @@
     return { cols, colGap, rowGap, gridRect, colWidth, rowHeight };
   }
 
-  function layoutGrid(grid, extraEmptyRow) {
+  function layoutGrid(grid) {
     const { cols, rowHeight } = getGridMetrics(grid);
     const cards = $$('.card', grid);
     const occupied = new Set();
@@ -314,12 +372,13 @@
       if (row > maxRow) maxRow = row;
     });
 
-    const totalRows = maxRow + 1 + (extraEmptyRow ? 1 : 0);
+    const totalRows = maxRow + 1;
+    grid.style.gridAutoRows = `minmax(${rowHeight}px, auto)`;
     grid.style.gridTemplateRows = `repeat(${totalRows}, minmax(${rowHeight}px, auto))`;
   }
 
-  function layoutAll(extraEmptyRow) {
-    $$('.cards-grid').forEach(grid => layoutGrid(grid, extraEmptyRow));
+  function layoutAll() {
+    $$('.cards-grid').forEach(grid => layoutGrid(grid));
   }
 
   function getMaxCardRow(grid) {
@@ -377,8 +436,6 @@
     drag.card.style.top = `${clientY - drag.offsetY}px`;
     document.body.appendChild(drag.card);
     document.body.classList.add('is-card-dragging');
-
-    layoutAll(true);
   }
 
   function findDropSection(clientX, clientY) {
@@ -517,6 +574,104 @@
     if (finished.placeholder.parentElement) finished.placeholder.remove();
   }
 
+  /* ---- Group drag-and-drop (reorders categories with all their cards) ---- */
+
+  let groupDrag = null;
+
+  function beginGroupDrag(event, section, cat) {
+    if (event.button !== 0) return;
+    if (event.target.closest('.btn')) return;
+    const rect = section.getBoundingClientRect();
+    groupDrag = {
+      cat,
+      section,
+      container: section.parentElement,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+      moved: false,
+      placeholder: null
+    };
+  }
+
+  function startFloatingGroupDrag(clientX, clientY) {
+    groupDrag.moved = true;
+    const placeholder = h('div', { class: 'section-placeholder' });
+    placeholder.style.height = `${groupDrag.height}px`;
+    groupDrag.placeholder = placeholder;
+    groupDrag.container.insertBefore(placeholder, groupDrag.section);
+
+    groupDrag.section.classList.add('drag-floating');
+    groupDrag.section.style.width = `${groupDrag.width}px`;
+    groupDrag.section.style.left = `${clientX - groupDrag.offsetX}px`;
+    groupDrag.section.style.top = `${clientY - groupDrag.offsetY}px`;
+    document.body.appendChild(groupDrag.section);
+    document.body.classList.add('is-group-dragging');
+  }
+
+  function moveGroupDrag(event) {
+    if (!groupDrag || event.pointerId !== groupDrag.pointerId) return;
+    const dx = event.clientX - groupDrag.startX;
+    const dy = event.clientY - groupDrag.startY;
+    if (!groupDrag.moved) {
+      if (Math.hypot(dx, dy) <= DRAG_THRESHOLD) return;
+      startFloatingGroupDrag(event.clientX, event.clientY);
+    }
+
+    groupDrag.section.style.left = `${event.clientX - groupDrag.offsetX}px`;
+    groupDrag.section.style.top = `${event.clientY - groupDrag.offsetY}px`;
+
+    const siblings = $$('.section-group', groupDrag.container);
+    const nextSection = siblings.find(sec => {
+      const r = sec.getBoundingClientRect();
+      return event.clientY < r.top + r.height / 2;
+    });
+    if (nextSection) {
+      if (groupDrag.placeholder.nextElementSibling !== nextSection) {
+        groupDrag.container.insertBefore(groupDrag.placeholder, nextSection);
+      }
+    } else {
+      groupDrag.container.appendChild(groupDrag.placeholder);
+    }
+  }
+
+  function endGroupDrag(event) {
+    if (!groupDrag || (event.pointerId != null && event.pointerId !== groupDrag.pointerId)) return;
+    const finished = groupDrag;
+    groupDrag = null;
+
+    document.body.classList.remove('is-group-dragging');
+    if (!finished.moved) return;
+
+    finished.section.dataset.dragMoved = 'true';
+    const nextEl = finished.placeholder.nextElementSibling;
+    const prevEl = finished.placeholder.previousElementSibling;
+    const nextCatId = nextEl?.classList.contains('section-group') ? nextEl.dataset.categoryId : null;
+    const prevCatId = prevEl?.classList.contains('section-group') ? prevEl.dataset.categoryId : null;
+
+    if (finished.section.parentElement === document.body) finished.section.remove();
+    if (finished.placeholder.parentElement) finished.placeholder.remove();
+
+    HB.store.update(s => {
+      const idx = s.categories.findIndex(c => c.id === finished.cat.id);
+      if (idx === -1) return;
+      const [movedCat] = s.categories.splice(idx, 1);
+      if (nextCatId) {
+        const targetIdx = s.categories.findIndex(c => c.id === nextCatId);
+        s.categories.splice(targetIdx >= 0 ? targetIdx : s.categories.length, 0, movedCat);
+      } else if (prevCatId) {
+        const targetIdx = s.categories.findIndex(c => c.id === prevCatId);
+        s.categories.splice(targetIdx >= 0 ? targetIdx + 1 : s.categories.length, 0, movedCat);
+      } else {
+        s.categories.push(movedCat);
+      }
+    }, ['categories']);
+  }
+
   /** Keyboard alternative to dragging: Shift+Arrow keys move the focused card across grid slots. */
   function nudgeSlot(event, card, sc) {
     if (!event.shiftKey || !ARROWS.includes(event.key)) return;
@@ -614,12 +769,12 @@
     });
     syncSearchUi();
 
-    window.addEventListener('pointermove', moveDrag);
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
-    window.addEventListener('resize', () => { if (!drag) layoutAll(false); });
+    window.addEventListener('pointermove', e => { moveDrag(e); moveGroupDrag(e); });
+    window.addEventListener('pointerup', e => { endDrag(e); endGroupDrag(e); });
+    window.addEventListener('pointercancel', e => { endDrag(e); endGroupDrag(e); });
+    window.addEventListener('resize', () => { if (!drag && !groupDrag) layoutAll(); });
 
-    ['shortcuts', 'categories', 'filter', 'prefs', 'appearance'].forEach(topic => HB.store.on(topic, render));
+    ['shortcuts', 'categories', 'filter', 'prefs', 'appearance', 'tab'].forEach(topic => HB.store.on(topic, render));
     HB.events.on('app:ready', render);
     HB.events.on('icons:restored', render);
   }

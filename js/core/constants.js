@@ -9,13 +9,13 @@
 
   HB.constants = {
     STORAGE_KEY: 'offline_speed_dial_v4',        // unchanged so existing data keeps loading
-    SCHEMA_VERSION: 6,
+    SCHEMA_VERSION: 8,
     ICON_DB_NAME: 'offline_speed_dial_icons',
     ICON_STORE: 'icons',
     ICON_BACKOFF_KEY: 'offline_speed_dial_icon_backoff_v1',
 
     // Change-notification topics emitted by the store (see store.js).
-    TOPICS: ['categories', 'shortcuts', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'profiles'],
+    TOPICS: ['categories', 'shortcuts', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'profiles', 'tab'],
 
     SEARCH_BANGS: {
       g: { name: 'Google', url: 'https://www.google.com/search?q=' },
@@ -25,13 +25,48 @@
       yt: { name: 'YouTube', url: 'https://www.youtube.com/results?search_query=' }
     },
 
-    SWATCHES: ['#38bdf8', '#818cf8', '#a78bfa', '#f472b6', '#fb7185', '#fb923c', '#facc15', '#34d399', '#2dd4bf', '#94a3b8'],
-    EMOJIS: ['🚀', '💻', '🛠️', '📦', '☁️', '📚', '🔒', '📊', '🌐', '⚡', '🤖', '📁'],
+    SWATCHES: [
+      '#38bdf8', '#3b82f6', '#6366f1', '#818cf8', '#a78bfa',
+      '#c084fc', '#e879f9', '#f472b6', '#fb7185', '#ef4444',
+      '#f97316', '#fb923c', '#f59e0b', '#facc15', '#84cc16',
+      '#22c55e', '#34d399', '#14b8a6', '#06b6d4', '#94a3b8'
+    ],
+    EMOJIS: [
+      '🚀', '💻', '🖥️', '⌨️', '🛠️', '⚙️', '🔧', '🔩',
+      '🔌', '💾', '💿', '📡', '🛰️', '🤖', '🧠', '🧪',
+      '☁️', '🌐', '🔗', '🔒', '🔓', '🔑', '🛡️', '🔥',
+      '⚡', '📶', '🗄️', '📦', '🐳', '🐙', '🦊', '🐧',
+      '📁', '📂', '📄', '📝', '📋', '📌', '📎', '🔖',
+      '📚', '📖', '📰', '📊', '📈', '📉', '💼', '🏢',
+      '📅', '⏰', '⏱️', '⏳', '✅', '☑️', '🎯', '🏆',
+      '🥇', '💡', '🔍', '🔔', '📣', '🚩', '🏷️', '✨',
+      '🎨', '🎭', '🎬', '🎥', '📸', '🎵', '🎧', '🎙️',
+      '📻', '📺', '🎮', '🕹️', '💬', '📧', '✉️', '📱',
+      '🏠', '🛋️', '🛒', '🛍️', '💳', '💰', '💵', '🏦',
+      '🚗', '✈️', '🗺️', '🧭', '☕', '🍕', '🌿', '❤️'
+    ],
 
     ALL_CATEGORIES: 'all',
     NEW_CATEGORY_OPTION: '__new__',
 
     POMO_MODE: { FOCUS: 'Focus', BREAK: 'Break', LONG_BREAK: 'Long Break' },
-    POMO_HISTORY_LIMIT: 500
+    POMO_HISTORY_LIMIT: 500,
+
+    TODO_PRIORITIES: {
+      1: { value: 1, label: 'P1 · High', short: 'P1', cls: 'p1' },
+      2: { value: 2, label: 'P2 · Medium', short: 'P2', cls: 'p2' },
+      3: { value: 3, label: 'P3 · Low', short: 'P3', cls: 'p3' },
+      0: { value: 0, label: 'None', short: '', cls: '' }
+    },
+    TODO_RECURRENCE: [
+      { value: '', label: 'No repeat' },
+      { value: 'daily', label: 'Daily' },
+      { value: 'weekdays', label: 'Weekdays' },
+      { value: 'weekly', label: 'Weekly' },
+      { value: 'monthly', label: 'Monthly' }
+    ],
+
+    NOTE_MODES: ['write', 'split', 'preview'],
+    NOTE_COLORS: ['', '#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#fb923c']
   };
 })();

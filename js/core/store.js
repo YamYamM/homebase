@@ -35,8 +35,17 @@
         groupByCategory: false,
         openNewTab: false,
         activeCategory: HB.constants.ALL_CATEGORIES,
-        notes: '',
+        activeTab: 'board',
+        notes: [],
+        activeNoteId: '',
+        notesMode: 'split',
+        notesSidebarOpen: true,
+        notesSort: 'updated',
+        notesView: 'all',
         todos: [],
+        todoView: 'active',
+        todoSort: 'manual',
+        todoCompletedOpen: false,
         pomoSoundEnabled: true,
         pomoFocusSound: 'triad',
         pomoBreakSound: 'double-bell',
@@ -76,6 +85,31 @@
         }
         if (!state.settings.activeProfileId) state.settings.activeProfileId = state.profiles[0].id;
       }
+    },
+    {
+      version: 7,
+      run(state) {
+        if (!['today', 'active', 'upcoming', 'all', 'calendar'].includes(state.settings.todoView)) state.settings.todoView = 'active';
+        if (!['manual', 'priority', 'dueDate', 'created'].includes(state.settings.todoSort)) state.settings.todoSort = 'manual';
+        if (typeof state.settings.todoCompletedOpen !== 'boolean') state.settings.todoCompletedOpen = false;
+      }
+    },
+    {
+      version: 8,
+      run(state) {
+        if (typeof state.settings.notes === 'string') {
+          const legacy = state.settings.notes.trim();
+          state.settings.notes = legacy
+            ? [normalizeNote({ title: 'Scratchpad', content: state.settings.notes, pinned: true })]
+            : [];
+        }
+        if (!Array.isArray(state.settings.notes)) state.settings.notes = [];
+        if (typeof state.settings.activeNoteId !== 'string') state.settings.activeNoteId = '';
+        if (!['write', 'split', 'preview'].includes(state.settings.notesMode)) state.settings.notesMode = 'split';
+        if (typeof state.settings.notesSidebarOpen !== 'boolean') state.settings.notesSidebarOpen = true;
+        if (!['updated', 'created', 'title'].includes(state.settings.notesSort)) state.settings.notesSort = 'updated';
+        if (!['all', 'pinned', 'daily'].includes(state.settings.notesView)) state.settings.notesView = 'all';
+      }
     }
   ];
 
@@ -95,11 +129,120 @@
     return state;
   }
 
+  function normalizeTodo(todo) {
+    const raw = todo && typeof todo === 'object' ? todo : {};
+    const done = !!raw.done;
+    const priority = [0, 1, 2, 3].includes(Number(raw.priority)) ? Number(raw.priority) : 0;
+    const recurrence = ['daily', 'weekdays', 'weekly', 'monthly'].includes(raw.recurrence) ? raw.recurrence : '';
+    const dueDate = typeof raw.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate) ? raw.dueDate : '';
+    const myDayDate = typeof raw.myDayDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.myDayDate) ? raw.myDayDate : '';
+    const tags = Array.isArray(raw.tags)
+      ? [...new Set(raw.tags.map(t => String(t).toLowerCase().replace(/^#/, '').trim()).filter(Boolean))]
+      : [];
+    const subtasks = Array.isArray(raw.subtasks)
+      ? raw.subtasks
+          .map(sub => ({
+            id: (sub && sub.id) || HB.dom.uid('sub'),
+            text: String((sub && sub.text) || '').trim(),
+            done: !!(sub && sub.done)
+          }))
+          .filter(sub => sub.text)
+      : [];
+
+    return {
+      id: raw.id || HB.dom.uid('todo'),
+      text: String(raw.text || '').trim() || 'Untitled task',
+      done,
+      createdAt: Number(raw.createdAt) || Date.now(),
+      completedAt: done ? (Number(raw.completedAt) || Date.now()) : null,
+      priority,
+      dueDate,
+      myDayDate,
+      recurrence,
+      tags,
+      boardId: typeof raw.boardId === 'string' ? raw.boardId : '',
+      pomoTarget: Math.max(0, Math.min(20, Math.floor(Number(raw.pomoTarget) || 0))),
+      notes: typeof raw.notes === 'string' ? raw.notes : '',
+      subtasks
+    };
+  }
+
+  function normalizeNote(note) {
+    const raw = note && typeof note === 'object' ? note : {};
+    const now = Date.now();
+    const tags = Array.isArray(raw.tags)
+      ? [...new Set(raw.tags.map(t => String(t).toLowerCase().replace(/^#/, '').trim()).filter(Boolean))]
+      : [];
+    const dailyDate = typeof raw.dailyDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dailyDate) ? raw.dailyDate : '';
+    return {
+      id: raw.id || HB.dom.uid('note'),
+      title: typeof raw.title === 'string' ? raw.title : '',
+      content: typeof raw.content === 'string' ? raw.content : '',
+      pinned: !!raw.pinned,
+      color: typeof raw.color === 'string' ? raw.color : '',
+      boardId: typeof raw.boardId === 'string' ? raw.boardId : '',
+      tags,
+      dailyDate,
+      createdAt: Number(raw.createdAt) || now,
+      updatedAt: Number(raw.updatedAt) || Number(raw.createdAt) || now
+    };
+  }
+
+  function normalizeProfile(prof) {
+    const raw = prof && typeof prof === 'object' ? prof : {};
+    return {
+      ...raw,
+      id: raw.id || HB.dom.uid('prof'),
+      name: String(raw.name || '').trim() || 'Board',
+      color: typeof raw.color === 'string' ? raw.color : '',
+      emoji: typeof raw.emoji === 'string' ? raw.emoji : '',
+      categories: Array.isArray(raw.categories) ? raw.categories : [],
+      shortcuts: Array.isArray(raw.shortcuts) ? raw.shortcuts : [],
+      collapsedSections: raw.collapsedSections && typeof raw.collapsedSections === 'object' && !Array.isArray(raw.collapsedSections)
+        ? raw.collapsedSections
+        : {}
+    };
+  }
+
   // Invariants the UI relies on, enforced for saved data and imported backups alike.
   function sanitize(state) {
-    ['todos', 'pomoHistory'].forEach(key => { if (!Array.isArray(state.settings[key])) state.settings[key] = []; });
-    // Todos from very old versions had no id; the Pomodoro task picker needs one.
-    state.settings.todos.forEach(todo => { if (!todo.id) todo.id = HB.dom.uid('todo'); });
+    if (typeof state.settings.notes === 'string') {
+      const legacy = state.settings.notes.trim();
+      state.settings.notes = legacy
+        ? [normalizeNote({ title: 'Scratchpad', content: state.settings.notes, pinned: true })]
+        : [];
+    }
+    ['todos', 'pomoHistory', 'notes'].forEach(key => { if (!Array.isArray(state.settings[key])) state.settings[key] = []; });
+    state.settings.todos = state.settings.todos.map(normalizeTodo);
+    state.settings.notes = state.settings.notes.map(normalizeNote);
+    if (!state.collapsedSections || typeof state.collapsedSections !== 'object' || Array.isArray(state.collapsedSections)) {
+      state.collapsedSections = {};
+    }
+    state.profiles = (Array.isArray(state.profiles) && state.profiles.length ? state.profiles : defaultState().profiles)
+      .map(normalizeProfile);
+    if (!state.profiles.some(p => p.id === state.settings.activeProfileId)) {
+      state.settings.activeProfileId = state.profiles[0].id;
+    }
+    if (state.settings.activeCategory !== HB.constants.ALL_CATEGORIES &&
+        !state.categories.some(c => c.id === state.settings.activeCategory)) {
+      state.settings.activeCategory = HB.constants.ALL_CATEGORIES;
+    }
+    if (typeof state.settings.activeNoteId !== 'string' ||
+        (state.settings.activeNoteId && !state.settings.notes.some(n => n.id === state.settings.activeNoteId))) {
+      state.settings.activeNoteId = '';
+    }
+    if (typeof state.settings.pomoSelectedTaskId !== 'string' ||
+        (state.settings.pomoSelectedTaskId && !state.settings.todos.some(t => String(t.id) === String(state.settings.pomoSelectedTaskId)))) {
+      state.settings.pomoSelectedTaskId = '';
+    }
+    if (!['write', 'split', 'preview'].includes(state.settings.notesMode)) state.settings.notesMode = 'split';
+    if (typeof state.settings.notesSidebarOpen !== 'boolean') state.settings.notesSidebarOpen = true;
+    if (!['updated', 'created', 'title'].includes(state.settings.notesSort)) state.settings.notesSort = 'updated';
+    if (!['all', 'pinned', 'daily'].includes(state.settings.notesView)) state.settings.notesView = 'all';
+    if (!['today', 'active', 'upcoming', 'all', 'calendar'].includes(state.settings.todoView)) state.settings.todoView = 'active';
+    if (!['manual', 'priority', 'dueDate', 'created'].includes(state.settings.todoSort)) state.settings.todoSort = 'manual';
+    if (!['board', 'notes', 'todos'].includes(state.settings.activeTab)) state.settings.activeTab = 'board';
+    if (state.settings.theme === 'forest') state.settings.theme = 'midnight';
   }
 
   function load() {
@@ -109,20 +252,34 @@
 
   let state = load();
 
-  /** Serializable form. Icons are stored in IndexedDB, not in localStorage. */
+  /** Serializable form. Icons are stored in IndexedDB, not in localStorage or exports. */
   function serialize({ withIcons = false } = {}) {
     const stripIcons = list => withIcons ? list : list.map(({ iconData, ...rest }) => rest);
+    const activeId = state.settings.activeProfileId;
+    const profiles = (state.profiles || []).map(p => (
+      p.id === activeId
+        ? {
+            ...p,
+            categories: state.categories,
+            shortcuts: stripIcons(state.shortcuts),
+            collapsedSections: state.collapsedSections
+          }
+        : { ...p, shortcuts: stripIcons(p.shortcuts || []) }
+    ));
     return {
       schema: SCHEMA_VERSION,
       ...state,
       shortcuts: stripIcons(state.shortcuts),
-      profiles: (state.profiles || []).map(p => ({ ...p, shortcuts: stripIcons(p.shortcuts || []) }))
+      profiles
     };
   }
 
   function save() {
     try {
       state.shortcuts.forEach(sc => { if (sc.iconData) HB.storage.icons.put(sc.id, sc.iconData); });
+      (state.profiles || []).forEach(p => {
+        (p.shortcuts || []).forEach(sc => { if (sc.iconData) HB.storage.icons.put(sc.id, sc.iconData); });
+      });
       HB.storage.setJSON(STORAGE_KEY, serialize());
     } catch {
       HB.dom.toast('Storage warning: could not persist settings.');
@@ -151,10 +308,12 @@
       state = normalize(next);
       save();
       notify(TOPICS);
+      HB.events.emit('store:replaced');
+      store.restoreIcons().then(() => HB.events.emit('icons:restored'));
     },
 
-    /** Export format (includes icons so a backup is self-contained). */
-    exportData() { return serialize({ withIcons: true }); },
+    /** Export format — all data & settings, omitting cached favicons (re-fetchable). */
+    exportData() { return serialize({ withIcons: false }); },
 
     /** Fill in icon images from IndexedDB, and migrate legacy inline icons into it. */
     async restoreIcons() {
@@ -164,10 +323,22 @@
       state.shortcuts.forEach(sc => { if (sc.iconData) HB.storage.icons.put(sc.id, sc.iconData); });
     },
 
-    /* ---- Profiles (multi-board) ---- */
+    /* ---- Profiles (multi-board) & active tab ---- */
+    setActiveTab(tab) {
+      const next = ['board', 'notes', 'todos'].includes(tab) ? tab : 'board';
+      if (state.settings.activeTab === next) return;
+      state.settings.activeTab = next;
+      save();
+      notify(['tab', 'profiles']);
+    },
+
     switchProfile(targetId) {
       const currentId = state.settings.activeProfileId;
-      if (currentId === targetId) return;
+      const wasOnUtilityTab = state.settings.activeTab !== 'board';
+      if (currentId === targetId) {
+        if (wasOnUtilityTab) store.setActiveTab('board');
+        return;
+      }
       const currentProf = state.profiles.find(p => p.id === currentId);
       const targetProf = state.profiles.find(p => p.id === targetId);
       if (!targetProf) return;
@@ -181,15 +352,16 @@
       state.collapsedSections = targetProf.collapsedSections || {};
       state.settings.activeProfileId = targetId;
       state.settings.activeCategory = HB.constants.ALL_CATEGORIES;
+      state.settings.activeTab = 'board';
       save();
-      notify(['profiles', 'categories', 'shortcuts', 'filter']);
+      notify(wasOnUtilityTab ? ['profiles', 'categories', 'shortcuts', 'filter', 'tab'] : ['profiles', 'categories', 'shortcuts', 'filter']);
       store.restoreIcons().then(() => HB.events.emit('icons:restored'));
     },
 
-    addProfile(name) {
+    addProfile(name, { color = '', emoji = '' } = {}) {
       const id = HB.dom.uid('prof');
       const defaults = defaultState();
-      state.profiles.push({ id, name, categories: defaults.categories, shortcuts: [], collapsedSections: {} });
+      state.profiles.push({ id, name, color, emoji, categories: defaults.categories, shortcuts: [], collapsedSections: {} });
       save();
       notify(['profiles']);
       return id;
@@ -210,10 +382,30 @@
         if (next) store.switchProfile(next.id);
       }
       state.profiles = state.profiles.filter(p => p.id !== id);
+      let touchedTodos = false;
+      state.settings.todos.forEach(todo => {
+        if (todo.boardId === id) {
+          todo.boardId = '';
+          touchedTodos = true;
+        }
+      });
+      let touchedNotes = false;
+      state.settings.notes.forEach(note => {
+        if (note.boardId === id) {
+          note.boardId = '';
+          touchedNotes = true;
+        }
+      });
       save();
-      notify(['profiles']);
+      const topics = ['profiles'];
+      if (touchedTodos) topics.push('todos');
+      if (touchedNotes) topics.push('notes');
+      notify(topics);
       return true;
-    }
+    },
+
+    normalizeTodo,
+    normalizeNote
   };
 
   HB.store = store;

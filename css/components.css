@@ -331,6 +331,9 @@
     flex-wrap: wrap;
     gap: 6px;
     margin-top: 6px;
+    max-height: 112px;
+    overflow-y: auto;
+    padding-right: 2px;
   }
 
   .emoji-btn {
@@ -345,6 +348,76 @@
   .emoji-btn.selected {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+
+  .cat-add-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+  }
+
+  .cat-add-bar .form-control {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 10px;
+  }
+
+  .cat-color-btn {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 2px solid var(--border-strong);
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+
+  .cat-color-btn:hover {
+    transform: scale(1.08);
+    border-color: var(--text);
+  }
+
+  .cat-emoji-btn {
+    width: 34px;
+    height: 30px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0;
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .cat-emoji-btn:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg-elev));
+  }
+
+  .cat-emoji-btn.empty {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+
+  .cat-emoji-btn.empty:hover {
+    opacity: 0.85;
+    filter: none;
+  }
+
+  .cat-color-btn:focus-visible,
+  .cat-emoji-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .cat-manage-list {
@@ -362,6 +435,47 @@
     border-radius: 9px;
     background: var(--bg-input);
     border: 1px solid var(--border);
+  }
+
+  .cat-picker-popover {
+    position: fixed;
+    z-index: 60;
+    display: none;
+    padding: 10px;
+    border-radius: 12px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+  }
+
+  .cat-picker-popover.open {
+    display: block;
+  }
+
+  .cat-picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .cat-picker-palette {
+    display: grid;
+    grid-template-columns: repeat(5, 24px);
+    gap: 8px;
+  }
+
+  .cat-picker-emojis {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+    max-height: 224px;
+    overflow-y: auto;
+    padding-right: 2px;
   }
 
   .modal-footer {

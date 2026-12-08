@@ -64,20 +64,36 @@
   function mountTools() {
     const nav = byId('toolNav');
     HB.tools.groups().forEach(group => {
+      if (group.id === 'productivity') return;
       if (HB.tools.inGroup(group.id).length) nav.appendChild(buildGroup(group));
     });
-    HB.tools.list().forEach(mountPanel);
+    HB.tools.list().forEach(tool => {
+      if (!TAB_TOOLS.has(tool.id)) mountPanel(tool);
+    });
   }
 
   /* ---------------- Tool panel ---------------- */
 
   const backdrop = () => byId('toolPanelBackdrop');
 
+  const TAB_TOOLS = new Set(['notes', 'todos']);
+
+  function syncNavActive(modalToolId = null) {
+    navItems.forEach((item, itemId) => {
+      item.classList.toggle('active', itemId === modalToolId);
+    });
+  }
+
   function openTool(id) {
+    if (TAB_TOOLS.has(id)) {
+      if (isToolOpen()) closeTool();
+      HB.store.setActiveTab(id);
+      return;
+    }
     const tool = HB.tools.get(id);
     if (!tool) return;
     $$('.ws-panel').forEach(panel => panel.classList.toggle('active', panel.id === 'ws-' + id));
-    navItems.forEach((item, itemId) => item.classList.toggle('active', itemId === id));
+    syncNavActive(id);
     byId('toolPanelTitle').textContent = tool.title;
     backdrop().classList.add('open');
     backdrop().setAttribute('aria-hidden', 'false');
@@ -89,7 +105,7 @@
     backdrop().classList.remove('open');
     backdrop().setAttribute('aria-hidden', 'true');
     document.body.classList.remove('tool-panel-open');
-    navItems.forEach(item => item.classList.remove('active'));
+    syncNavActive();
   }
 
   const isToolOpen = () => backdrop().classList.contains('open');

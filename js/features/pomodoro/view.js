@@ -17,7 +17,7 @@
       <div class="pomo-task-row">
         <label for="pomoTaskSelect">Focus task</label>
         <select id="pomoTaskSelect" aria-label="Task for this focus session"><option value="">No task linked</option></select>
-        <div class="pomo-task-hint" id="pomoTaskHint">Link a focus session to one of your Mini-Todos.</div>
+        <div class="pomo-task-hint" id="pomoTaskHint">Link a focus session to one of your Todos.</div>
       </div>
       <div class="pomo-cycle-note" id="pomoCycleNote">Focus cycle: 0 / 4</div>
       <div class="pomo-actions">
@@ -154,16 +154,40 @@
     els.task.disabled = locked;
     els.taskHint.textContent = locked && engine.activeTask
       ? `Linked to: ${engine.activeTask.title}`
-      : settings().todos.length ? 'This task will be attached to the completed focus session.' : 'Add tasks in Mini-Todos to link a focus session.';
+      : settings().todos.length ? 'This task will be attached to the completed focus session.' : 'Add tasks in Todos to link a focus session.';
   }
 
   function renderTaskOptions() {
     const todos = settings().todos;
     const wanted = els.task.value || settings().pomoSelectedTaskId || '';
+    const today = HB.todosModel?.todayISO ? HB.todosModel.todayISO() : '';
+    const activeTodos = todos.filter(t => !t.done);
+    const completedMatch = todos.find(t => t.done && String(t.id) === String(wanted));
+
     clear(els.task);
     els.task.appendChild(h('option', { value: '', text: 'No task linked' }));
-    todos.forEach(task => els.task.appendChild(h('option', { value: String(task.id), text: `${task.done ? '✓ ' : ''}${task.text || 'Untitled task'}` })));
-    els.task.value = todos.some(task => String(task.id) === String(wanted)) ? String(wanted) : '';
+
+    const formatLabel = task => {
+      const prefix = [
+        task.priority === 1 ? '!' : '',
+        today && task.myDayDate === today ? '☀ ' : ''
+      ].join('');
+      return `${prefix}${task.text || 'Untitled task'}`;
+    };
+
+    activeTodos.forEach(task => {
+      els.task.appendChild(h('option', { value: String(task.id), text: formatLabel(task) }));
+    });
+
+    if (completedMatch) {
+      const grp = h('optgroup', { label: 'Completed' },
+        h('option', { value: String(completedMatch.id), text: `✓ ${completedMatch.text || 'Untitled task'}` })
+      );
+      els.task.appendChild(grp);
+    }
+
+    const validIds = new Set([...activeTodos, ...(completedMatch ? [completedMatch] : [])].map(t => String(t.id)));
+    els.task.value = validIds.has(String(wanted)) ? String(wanted) : '';
     if (settings().pomoSelectedTaskId !== els.task.value) HB.store.update(s => { s.settings.pomoSelectedTaskId = els.task.value; });
     renderControlState();
   }
@@ -268,6 +292,57 @@
       s.settings.pomoHistory = [...s.settings.pomoHistory, { id: HB.dom.uid('pomo'), ...record }].slice(-HB.constants.POMO_HISTORY_LIMIT);
     });
     renderStats();
+    HB.events.emit('pomo:change', getState());
+
+    if (record.taskId) {
+      const linked = settings().todos.find(t => String(t.id) === String(record.taskId) && !t.done);
+      if (linked && HB.todosModel?.applyToggleDone) {
+        toast(`Focus complete — "${linked.text}"`, {
+          label: '✓ Mark Done',
+          onClick: () => {
+            const result = HB.todosModel.applyToggleDone(linked, true, HB.todosModel.todayISO());
+            HB.store.update(s => {
+              const idx = s.settings.todos.findIndex(t => t.id === linked.id);
+              if (idx !== -1) s.settings.todos[idx] = result.nextTodo;
+            }, ['todos']);
+          }
+        });
+      }
+    }
+  }
+
+  function getState() {
+    return engine
+      ? {
+          running: engine.running,
+          mode: engine.mode,
+          inFocusSession: engine.inFocusSession,
+          activeTaskId: engine.activeTask ? String(engine.activeTask.id) : ''
+        }
+      : { running: false, mode: MODE.FOCUS, inFocusSession: false, activeTaskId: '' };
+  }
+
+  function focusTask(taskId, { start = true } = {}) {
+    if (!engine) return false;
+    const idStr = String(taskId || '');
+    if (engine.inFocusSession && engine.activeTask && String(engine.activeTask.id) !== idStr) {
+      toast('Finish or reset the current focus session first.');
+      return false;
+    }
+    const target = settings().todos.find(t => String(t.id) === idStr);
+    if (!target) return false;
+
+    if (engine.mode !== MODE.FOCUS && !engine.running) {
+      engine.reset();
+      persistProgress();
+    }
+
+    renderTaskOptions();
+    els.task.value = idStr;
+    HB.store.update(s => { s.settings.pomoSelectedTaskId = idStr; });
+    renderControlState();
+    if (start && !engine.running) startTimer();
+    return true;
   }
 
   function onPhaseComplete({ message, title, kind }) {
@@ -290,7 +365,7 @@
     });
 
     engine = HB.pomodoro.createEngine({ getConfig: config, mode: settings().pomoMode, cycleCompleted: settings().pomoCycleCompleted });
-    engine.on('change', render);
+    engine.on('change', () => { render(); HB.events.emit('pomo:change', getState()); });
     engine.on('focusRecorded', recordFocus);
     engine.on('phase', onPhaseComplete);
 
@@ -316,6 +391,15 @@
 
     // Mini-Todos feed the task picker.
     HB.store.on('todos', () => { renderTaskOptions(); renderStats(); });
+    HB.events.on('store:replaced', () => {
+      restoreTimerInputs();
+      restoreSoundInputs();
+      engine.restore({ mode: settings().pomoMode, cycleCompleted: settings().pomoCycleCompleted });
+      renderTaskOptions();
+      renderStats();
+      els.status.textContent = 'Ready for a focus session.';
+      render();
+    });
 
     restoreTimerInputs();
     restoreSoundInputs();
@@ -324,5 +408,7 @@
     render();
   }
 
+  HB.pomodoro.getState = getState;
+  HB.pomodoro.focusTask = focusTask;
   HB.app.register('pomodoro', init);
 })();

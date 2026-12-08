@@ -63,6 +63,18 @@
       emit('change');
     }
 
+    /** Restore engine state after a full backup import. */
+    function restore({ mode: nextMode = MODE.FOCUS, cycleCompleted: nextCycle = 0 } = {}) {
+      stopTimer();
+      currentMode = Object.values(MODE).includes(nextMode) ? nextMode : MODE.FOCUS;
+      cycle = Math.max(0, Number(nextCycle) || 0);
+      focusStartedAt = null;
+      sessionSeconds = 0;
+      activeTask = null;
+      remaining = durationSeconds(currentMode);
+      emit('change');
+    }
+
     function tick() {
       remaining = Math.max(0, remaining - 1);
       if (remaining > 0) return emit('change');
@@ -104,7 +116,7 @@
     }
 
     return {
-      on, start, pause, reset, syncDuration,
+      on, start, pause, reset, syncDuration, restore,
       get mode() { return currentMode; },
       get remaining() { return remaining; },
       get running() { return timer !== null; },
