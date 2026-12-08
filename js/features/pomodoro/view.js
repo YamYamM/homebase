@@ -70,16 +70,6 @@
         </div>
       </details>
       <div class="status-text pomo-status" id="pomoStatus" aria-live="polite">Ready for a focus session.</div>
-      <details class="pomo-stats-details" id="pomoStatsDetails">
-        <summary>Focus statistics &amp; history</summary>
-        <div class="pomo-stats-grid">
-          <div class="pomo-stat"><span>Today</span><strong id="pomoTodayTime">0m</strong><small id="pomoTodayCount">0 sessions</small></div>
-          <div class="pomo-stat"><span>Last 7 days</span><strong id="pomoWeekTime">0m</strong><small id="pomoWeekCount">0 sessions</small></div>
-        </div>
-        <div class="pomo-task-stats" id="pomoTaskStats"></div>
-        <div class="pomo-history-heading">Recent completed focus sessions</div>
-        <ul class="pomo-history-list" id="pomoHistoryList"><li>No completed sessions yet.</li></ul>
-      </details>
     </div>`;
 
   /* ---------------- Settings ↔ config ---------------- */
@@ -134,12 +124,6 @@
 
   const pad = n => String(n).padStart(2, '0');
 
-  function formatDuration(seconds) {
-    const totalMinutes = Math.floor(seconds / 60);
-    const hours = Math.floor(totalMinutes / 60);
-    return hours ? `${hours}h ${totalMinutes % 60}m` : `${totalMinutes}m`;
-  }
-
   function render() {
     els.display.textContent = `${pad(Math.floor(engine.remaining / 60))}:${pad(engine.remaining % 60)} · ${engine.mode}`;
     const target = config().longEvery;
@@ -190,45 +174,6 @@
     els.task.value = validIds.has(String(wanted)) ? String(wanted) : '';
     if (settings().pomoSelectedTaskId !== els.task.value) HB.store.update(s => { s.settings.pomoSelectedTaskId = els.task.value; });
     renderControlState();
-  }
-
-  function renderStats() {
-    const history = settings().pomoHistory;
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const weekStart = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const today = history.filter(item => Number(item.completedAt) >= todayStart);
-    const week = history.filter(item => Number(item.completedAt) >= weekStart);
-    const total = list => list.reduce((sum, item) => sum + (Number(item.durationSeconds) || 0), 0);
-    const sessions = list => `${list.length} completed ${list.length === 1 ? 'session' : 'sessions'}`;
-
-    byId('pomoTodayTime').textContent = formatDuration(total(today));
-    byId('pomoTodayCount').textContent = sessions(today);
-    byId('pomoWeekTime').textContent = formatDuration(total(week));
-    byId('pomoWeekCount').textContent = sessions(week);
-
-    const byTask = new Map();
-    week.forEach(item => {
-      const title = item.taskTitle || 'Unlinked focus session';
-      byTask.set(title, (byTask.get(title) || 0) + (Number(item.durationSeconds) || 0));
-    });
-    const ranked = [...byTask.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const taskStats = clear(byId('pomoTaskStats'));
-    if (ranked.length) {
-      taskStats.appendChild(h('div', { style: 'font-weight:700;margin-bottom:3px;', text: 'Focus by task · last 7 days' }));
-      ranked.forEach(([title, seconds]) => taskStats.appendChild(h('div', { text: `${title} — ${formatDuration(seconds)}` })));
-    } else {
-      taskStats.textContent = 'Task breakdown will appear after your first completed focus session.';
-    }
-
-    const list = clear(byId('pomoHistoryList'));
-    const recent = history.slice(-8).reverse();
-    if (!recent.length) list.appendChild(h('li', { text: 'No completed sessions yet.' }));
-    recent.forEach(item => {
-      const when = new Date(Number(item.completedAt) || Date.now())
-        .toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-      list.appendChild(h('li', { text: `${when} · ${formatDuration(Number(item.durationSeconds) || 0)} · ${item.taskTitle || 'Unlinked focus session'}` }));
-    });
   }
 
   /* ---------------- Sound settings & alarms ---------------- */
@@ -290,8 +235,7 @@
   function recordFocus(record) {
     HB.store.update(s => {
       s.settings.pomoHistory = [...s.settings.pomoHistory, { id: HB.dom.uid('pomo'), ...record }].slice(-HB.constants.POMO_HISTORY_LIMIT);
-    });
-    renderStats();
+    }, ['pomo']);
     HB.events.emit('pomo:change', getState());
 
     if (record.taskId) {
@@ -390,13 +334,12 @@
     byId('btnTestBreakSound').onclick = () => playAlarm('break', true);
 
     // Mini-Todos feed the task picker.
-    HB.store.on('todos', () => { renderTaskOptions(); renderStats(); });
+    HB.store.on('todos', renderTaskOptions);
     HB.events.on('store:replaced', () => {
       restoreTimerInputs();
       restoreSoundInputs();
       engine.restore({ mode: settings().pomoMode, cycleCompleted: settings().pomoCycleCompleted });
       renderTaskOptions();
-      renderStats();
       els.status.textContent = 'Ready for a focus session.';
       render();
     });
@@ -404,7 +347,6 @@
     restoreTimerInputs();
     restoreSoundInputs();
     renderTaskOptions();
-    renderStats();
     render();
   }
 

@@ -479,9 +479,35 @@
     flex-shrink: 0;
   }
 
+  .board-tab-utility {
+    touch-action: none;
+  }
+
   .board-tab-utility .board-tab-label {
     min-width: auto;
     max-width: none;
+  }
+
+  .board-tab-utility.drag-floating {
+    position: fixed;
+    z-index: 100;
+    margin: 0;
+    pointer-events: none;
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--accent);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+    opacity: 0.96;
+    transition: none;
+    cursor: grabbing;
+  }
+
+  .board-tab-placeholder {
+    border: 2px dashed var(--accent);
+    border-radius: 10px 10px 0 0;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    flex-shrink: 0;
+    pointer-events: none;
   }
 
   .board-tab-badge {

@@ -113,28 +113,156 @@
     }
   }
 
-  function utilityTab({ id, emoji, label, badge, badgeVariant = '', active, onActivate }) {
-    return HB.dom.h('div', {
+  /* ---- Utility tabs (Notes, Todos, Focus) manual ordering ---- */
+  let utilityDrag = null;
+
+  function moveUtilityTabBy(tabKey, delta) {
+    const order = [...(state().settings.utilityTabOrder || HB.constants.UTILITY_TABS)];
+    const idx = order.indexOf(tabKey);
+    const targetIdx = idx + delta;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= order.length) return;
+    [order[idx], order[targetIdx]] = [order[targetIdx], order[idx]];
+    HB.store.setUtilityTabOrder(order);
+    const el = document.querySelector(`.board-tab-utility[data-utility-tab="${tabKey}"]`);
+    if (el) el.focus();
+  }
+
+  function cleanupUtilityDrag() {
+    if (!utilityDrag) return;
+    const finished = utilityDrag;
+    utilityDrag = null;
+    document.body.classList.remove('is-card-dragging');
+    if (finished.tab.parentElement === document.body) finished.tab.remove();
+    if (finished.placeholder?.parentElement) finished.placeholder.remove();
+  }
+
+  function beginUtilityTabDrag(event, tab, tabKey) {
+    if (event.button !== 0) return;
+    const container = tab.parentElement;
+    if (!container || !container.classList.contains('board-tabs-right')) return;
+    const rect = tab.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    utilityDrag = {
+      tabKey,
+      tab,
+      container,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: event.clientX - rect.left,
+      width: rect.width,
+      height: rect.height,
+      top: rect.top,
+      minLeft: containerRect.left,
+      maxLeft: Math.max(containerRect.left, containerRect.right - rect.width),
+      moved: false,
+      placeholder: null
+    };
+  }
+
+  function moveUtilityTabDrag(event) {
+    if (!utilityDrag || event.pointerId !== utilityDrag.pointerId) return;
+    const dx = event.clientX - utilityDrag.startX;
+    const dy = event.clientY - utilityDrag.startY;
+    if (!utilityDrag.moved) {
+      if (Math.hypot(dx, dy) < 5) return;
+      utilityDrag.moved = true;
+      const placeholder = HB.dom.h('div', { className: 'board-tab-placeholder' });
+      placeholder.style.width = `${utilityDrag.width}px`;
+      placeholder.style.height = `${utilityDrag.height}px`;
+      utilityDrag.placeholder = placeholder;
+      utilityDrag.container.insertBefore(placeholder, utilityDrag.tab);
+
+      utilityDrag.tab.classList.add('drag-floating');
+      utilityDrag.tab.style.width = `${utilityDrag.width}px`;
+      utilityDrag.tab.style.height = `${utilityDrag.height}px`;
+      utilityDrag.tab.style.top = `${utilityDrag.top}px`;
+      document.body.appendChild(utilityDrag.tab);
+      document.body.classList.add('is-card-dragging');
+    }
+
+    const clampedLeft = Math.max(utilityDrag.minLeft, Math.min(utilityDrag.maxLeft, event.clientX - utilityDrag.offsetX));
+    utilityDrag.tab.style.left = `${clampedLeft}px`;
+
+    const siblings = Array.from(utilityDrag.container.querySelectorAll('.board-tab-utility:not(.drag-floating)'));
+    const nextTab = siblings.find(el => {
+      const r = el.getBoundingClientRect();
+      return event.clientX < r.left + r.width / 2;
+    });
+    if (nextTab) {
+      if (utilityDrag.placeholder.nextElementSibling !== nextTab) {
+        utilityDrag.container.insertBefore(utilityDrag.placeholder, nextTab);
+      }
+    } else {
+      utilityDrag.container.appendChild(utilityDrag.placeholder);
+    }
+  }
+
+  function endUtilityTabDrag(event) {
+    if (!utilityDrag || (event.pointerId != null && event.pointerId !== utilityDrag.pointerId)) return;
+    const finished = utilityDrag;
+    utilityDrag = null;
+    if (!finished.moved) return;
+
+    document.body.classList.remove('is-card-dragging');
+    const nextOrder = [];
+    Array.from(finished.container.children).forEach(child => {
+      if (child === finished.placeholder) nextOrder.push(finished.tabKey);
+      else if (child.dataset?.utilityTab) nextOrder.push(child.dataset.utilityTab);
+    });
+
+    finished.tab.dataset.dragMoved = 'true';
+    if (finished.tab.parentElement === document.body) finished.tab.remove();
+    if (finished.placeholder?.parentElement) finished.placeholder.remove();
+
+    HB.store.setUtilityTabOrder(nextOrder);
+    renderProfiles();
+  }
+
+  function utilityTab({ id, tabKey, emoji, label, badge, badgeVariant = '', active, onActivate }) {
+    const tab = HB.dom.h('div', {
       id,
       className: `board-tab board-tab-utility${active ? ' active' : ''}`,
       role: 'tab',
       tabIndex: 0,
       'aria-selected': String(active),
-      onclick: onActivate,
+      title: `${label} — drag or Shift+←/→ to reorder`,
+      dataset: { utilityTab: tabKey },
+      onclick: () => {
+        if (tab.dataset.dragMoved === 'true') {
+          tab.dataset.dragMoved = 'false';
+          return;
+        }
+        onActivate();
+      },
       onkeydown: e => {
+        if (e.shiftKey && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          moveUtilityTabBy(tabKey, -1);
+          return;
+        }
+        if (e.shiftKey && e.key === 'ArrowRight') {
+          e.preventDefault();
+          moveUtilityTabBy(tabKey, 1);
+          return;
+        }
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onActivate();
         }
-      }
+      },
+      onpointerdown: e => beginUtilityTabDrag(e, tab, tabKey)
     },
       HB.dom.h('span', { className: 'board-tab-emoji', 'aria-hidden': 'true', text: emoji }),
       HB.dom.h('span', { className: 'board-tab-label', text: label }),
       badge ? HB.dom.h('span', { className: `board-tab-badge${badgeVariant ? ' ' + badgeVariant : ''}`, text: badge }) : null
     );
+    tab.draggable = false;
+    return tab;
   }
 
   function renderProfiles() {
+    cleanupUtilityDrag();
     const tabs = byId('boardTabs');
     if (!tabs) return;
     const { profiles = [], settings } = state();
@@ -203,24 +331,43 @@
     const todoBadgeVariant = overdueCount > 0 ? 'is-danger' : (!activeTodos.length && todos.length ? 'is-done' : '');
     const notes = Array.isArray(settings.notes) ? settings.notes : [];
     const notesBadge = notes.length ? String(notes.length) : '';
-    tabs.appendChild(HB.dom.h('div', { className: 'board-tabs-right' },
-      utilityTab({
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const pomoTodayCount = (settings.pomoHistory || []).filter(item => Number(item.completedAt) >= todayStart).length;
+    const pomoBadge = pomoTodayCount ? String(pomoTodayCount) : '';
+    const utilityDefs = {
+      notes: {
         id: 'tabNotes',
+        tabKey: 'notes',
         emoji: '📝',
         label: 'Notes',
         badge: notesBadge,
         active: activeTab === 'notes',
         onActivate: () => HB.store.setActiveTab('notes')
-      }),
-      utilityTab({
+      },
+      todos: {
         id: 'tabTodos',
+        tabKey: 'todos',
         emoji: '☑',
         label: 'Todos',
         badge: todoBadge,
         badgeVariant: todoBadgeVariant,
         active: activeTab === 'todos',
         onActivate: () => HB.store.setActiveTab('todos')
-      })
+      },
+      pomodoro: {
+        id: 'tabPomodoro',
+        tabKey: 'pomodoro',
+        emoji: '🍅',
+        label: 'Focus',
+        badge: pomoBadge,
+        active: activeTab === 'pomodoro',
+        onActivate: () => HB.store.setActiveTab('pomodoro')
+      }
+    };
+    const utilityOrder = settings.utilityTabOrder || HB.constants.UTILITY_TABS;
+    tabs.appendChild(HB.dom.h('div', { className: 'board-tabs-right' },
+      utilityOrder.map(key => utilityDefs[key] ? utilityTab(utilityDefs[key]) : null)
     ));
   }
 
@@ -530,6 +677,9 @@
       if (isCustomizeOpen() && !e.target.closest('#customizeWrap')) closeCustomize();
     });
     window.addEventListener('resize', positionCustomizePopover);
+    window.addEventListener('pointermove', moveUtilityTabDrag);
+    window.addEventListener('pointerup', endUtilityTabDrag);
+    window.addEventListener('pointercancel', endUtilityTabDrag);
 
     bindToggle('btnToggleGroup', 'groupByCategory');
     bindToggle('btnToggleTarget', 'openNewTab');
@@ -540,7 +690,7 @@
     applyAppearance(); // before icons load, so there is no theme flash
     renderProfiles();
     ['appearance', 'prefs'].forEach(topic => HB.store.on(topic, applyAppearance));
-    ['tab', 'todos', 'notes'].forEach(topic => HB.store.on(topic, renderProfiles));
+    ['tab', 'todos', 'notes', 'pomo'].forEach(topic => HB.store.on(topic, renderProfiles));
     HB.store.on('profiles', () => {
       renderProfiles();
       const list = byId('boardManageList');

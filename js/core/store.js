@@ -12,7 +12,7 @@
  */
 (function () {
   const HB = (window.HB = window.HB || {});
-  const { STORAGE_KEY, SCHEMA_VERSION, TOPICS, POMO_MODE } = HB.constants;
+  const { STORAGE_KEY, SCHEMA_VERSION, TOPICS, POMO_MODE, UTILITY_TABS } = HB.constants;
 
   function defaultState() {
     return {
@@ -36,6 +36,7 @@
         openNewTab: false,
         activeCategory: HB.constants.ALL_CATEGORIES,
         activeTab: 'board',
+        utilityTabOrder: [...UTILITY_TABS],
         notes: [],
         activeNoteId: '',
         notesMode: 'split',
@@ -58,6 +59,7 @@
         pomoCycleCompleted: 0,
         pomoMode: POMO_MODE.FOCUS,
         pomoSelectedTaskId: '',
+        pomoDailyGoal: 4,
         pomoHistory: [],
         activeProfileId: 'prof-default'
       },
@@ -109,6 +111,12 @@
         if (typeof state.settings.notesSidebarOpen !== 'boolean') state.settings.notesSidebarOpen = true;
         if (!['updated', 'created', 'title'].includes(state.settings.notesSort)) state.settings.notesSort = 'updated';
         if (!['all', 'pinned', 'daily'].includes(state.settings.notesView)) state.settings.notesView = 'all';
+      }
+    },
+    {
+      version: 9,
+      run(state) {
+        state.settings.utilityTabOrder = normalizeUtilityTabOrder(state.settings.utilityTabOrder);
       }
     }
   ];
@@ -204,6 +212,24 @@
     };
   }
 
+  function normalizeUtilityTabOrder(order) {
+    const valid = new Set(UTILITY_TABS);
+    const seen = new Set();
+    const result = [];
+    if (Array.isArray(order)) {
+      order.forEach(id => {
+        if (valid.has(id) && !seen.has(id)) {
+          seen.add(id);
+          result.push(id);
+        }
+      });
+    }
+    UTILITY_TABS.forEach(id => {
+      if (!seen.has(id)) result.push(id);
+    });
+    return result;
+  }
+
   // Invariants the UI relies on, enforced for saved data and imported backups alike.
   function sanitize(state) {
     if (typeof state.settings.notes === 'string') {
@@ -241,7 +267,10 @@
     if (!['all', 'pinned', 'daily'].includes(state.settings.notesView)) state.settings.notesView = 'all';
     if (!['today', 'active', 'upcoming', 'all', 'calendar'].includes(state.settings.todoView)) state.settings.todoView = 'active';
     if (!['manual', 'priority', 'dueDate', 'created'].includes(state.settings.todoSort)) state.settings.todoSort = 'manual';
-    if (!['board', 'notes', 'todos'].includes(state.settings.activeTab)) state.settings.activeTab = 'board';
+    if (!['board', 'notes', 'todos', 'pomodoro'].includes(state.settings.activeTab)) state.settings.activeTab = 'board';
+    state.settings.utilityTabOrder = normalizeUtilityTabOrder(state.settings.utilityTabOrder);
+    const rawDailyGoal = Number(state.settings.pomoDailyGoal);
+    state.settings.pomoDailyGoal = Number.isFinite(rawDailyGoal) && rawDailyGoal >= 1 ? Math.min(20, Math.floor(rawDailyGoal)) : 4;
     if (state.settings.theme === 'forest') state.settings.theme = 'midnight';
   }
 
@@ -325,11 +354,20 @@
 
     /* ---- Profiles (multi-board) & active tab ---- */
     setActiveTab(tab) {
-      const next = ['board', 'notes', 'todos'].includes(tab) ? tab : 'board';
+      const next = ['board', 'notes', 'todos', 'pomodoro'].includes(tab) ? tab : 'board';
       if (state.settings.activeTab === next) return;
       state.settings.activeTab = next;
       save();
       notify(['tab', 'profiles']);
+    },
+
+    setUtilityTabOrder(order) {
+      const next = normalizeUtilityTabOrder(order);
+      const prev = state.settings.utilityTabOrder || UTILITY_TABS;
+      if (next.length === prev.length && next.every((id, i) => id === prev[i])) return;
+      state.settings.utilityTabOrder = next;
+      save();
+      notify(['tab']);
     },
 
     switchProfile(targetId) {

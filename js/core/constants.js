@@ -9,13 +9,13 @@
 
   HB.constants = {
     STORAGE_KEY: 'offline_speed_dial_v4',        // unchanged so existing data keeps loading
-    SCHEMA_VERSION: 8,
+    SCHEMA_VERSION: 9,
     ICON_DB_NAME: 'offline_speed_dial_icons',
     ICON_STORE: 'icons',
     ICON_BACKOFF_KEY: 'offline_speed_dial_icon_backoff_v1',
 
     // Change-notification topics emitted by the store (see store.js).
-    TOPICS: ['categories', 'shortcuts', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'profiles', 'tab'],
+    TOPICS: ['categories', 'shortcuts', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'pomo', 'profiles', 'tab'],
 
     SEARCH_BANGS: {
       g: { name: 'Google', url: 'https://www.google.com/search?q=' },
@@ -51,6 +51,7 @@
 
     POMO_MODE: { FOCUS: 'Focus', BREAK: 'Break', LONG_BREAK: 'Long Break' },
     POMO_HISTORY_LIMIT: 500,
+    UTILITY_TABS: ['notes', 'todos', 'pomodoro'],
 
     TODO_PRIORITIES: {
       1: { value: 1, label: 'P1 · High', short: 'P1', cls: 'p1' },

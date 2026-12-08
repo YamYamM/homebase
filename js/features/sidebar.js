@@ -76,7 +76,7 @@
 
   const backdrop = () => byId('toolPanelBackdrop');
 
-  const TAB_TOOLS = new Set(['notes', 'todos']);
+  const TAB_TOOLS = new Set(['notes', 'todos', 'pomodoro']);
 
   function syncNavActive(modalToolId = null) {
     navItems.forEach((item, itemId) => {
