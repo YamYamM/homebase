@@ -75,7 +75,7 @@
     if (pinned.length) {
       container.appendChild(h('section', { class: 'pinned-section' },
         h('div', { class: 'pinned-header' }, h('span', { text: '★' }), h('span', { text: 'Pinned' })),
-        h('div', { class: 'cards-grid' }, pinned.map(sc => buildCard(sc, null)))
+        h('div', { class: 'cards-grid' }, pinned.map(sc => buildCard(sc)))
       ));
     }
 
@@ -85,7 +85,7 @@
         if (group.length) container.appendChild(renderSection(cat, group));
       });
     } else {
-      container.appendChild(buildGrid(items, true, settings.activeCategory));
+      container.appendChild(buildGrid(items, settings.activeCategory));
     }
     layoutAll(false);
   }
@@ -106,16 +106,16 @@
         h('button', { class: 'btn btn-sm', type: 'button', text: '+ Add here', onclick: () => HB.shortcutModal.open(null, cat.id) })
       )
     );
-    if (!collapsed) section.appendChild(buildGrid(items, false, cat.id));
+    if (!collapsed) section.appendChild(buildGrid(items, cat.id));
     return section;
   }
 
-  function buildGrid(items, numbered, categoryId) {
+  function buildGrid(items, categoryId) {
     return h('div', { class: 'cards-grid', dataset: { categoryId: categoryId || ALL_CATEGORIES } },
-      items.map((sc, index) => buildCard(sc, numbered && index < 9 ? index + 1 : null)));
+      items.map(sc => buildCard(sc)));
   }
 
-  function buildCard(sc, hotkey) {
+  function buildCard(sc) {
     const target = sc.target === 'default' ? (state().settings.openNewTab ? '_blank' : '_self') : sc.target;
     const tooltip = `${sc.title}${sc.desc ? ' — ' + sc.desc : ''}\n${sc.url}`;
     const card = h('a', {
@@ -133,8 +133,7 @@
       h('div', { class: 'card-body' },
         h('div', { class: 'card-title-row' },
           sc.pinned ? h('span', { class: 'card-pin-badge', title: 'Pinned', text: '★' }) : null,
-          h('span', { class: 'card-title', text: sc.title }),
-          hotkey ? h('span', { class: 'hotkey-badge', text: hotkey }) : null
+          h('span', { class: 'card-title', text: sc.title })
         ),
         h('div', { class: 'card-sub', text: sc.desc || sc.url.replace(/^https?:\/\//i, '').replace(/\/$/, '') })
       ),

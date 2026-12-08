@@ -130,16 +130,6 @@
     text-overflow: ellipsis;
   }
 
-  .hotkey-badge {
-    font-size: 0.68rem;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: var(--bg-elev);
-    border: 1px solid var(--border);
-    color: var(--text-dim);
-    flex-shrink: 0;
-  }
-
   .card-sub {
     font-size: 0.77rem;
     color: var(--text-muted);
