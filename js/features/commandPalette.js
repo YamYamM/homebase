@@ -59,6 +59,7 @@
       { title: 'Add New Shortcut', search: 'add shortcut new create', run: () => HB.shortcutModal.open() },
       { title: 'Open Todos / Add Task', search: 'open todos tasks quick add', run: () => { HB.store.setActiveTab('todos'); setTimeout(() => byId('todoQuickInput')?.focus(), 0); } },
       { title: 'Open Focus & History', search: 'open focus pomodoro stats history', run: () => HB.store.setActiveTab('pomodoro') },
+      { title: 'Open Alarms', search: 'open alarms reminders timer meeting', run: () => HB.store.setActiveTab('alarms') },
       { title: 'Manage Boards', search: 'manage boards profiles tabs edit', run: () => HB.boards?.openManager() },
       { title: 'Manage Categories', search: 'manage categories edit', run: () => HB.categories.openManager() },
       { title: `Toggle Group by Category (${settings.groupByCategory ? 'On' : 'Off'})`, search: 'toggle group category', run: () => HB.toolbar?.toggleGroup() },

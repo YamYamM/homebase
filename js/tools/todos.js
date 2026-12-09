@@ -541,16 +541,16 @@
         const nextFocusTask = todosOf().find(t => !t.done && (M.isMyDay(t, today) || (t.dueDate && t.dueDate <= today)))
           || todosOf().find(t => !t.done);
 
-        summaryBar.append(
-          stats,
-          nextFocusTask && HB.pomodoro?.focusTask ? h('button', {
+        summaryBar.append(stats);
+        if (nextFocusTask && HB.pomodoro?.focusTask) {
+          summaryBar.append(h('button', {
             type: 'button',
             class: 'btn btn-sm',
             title: `Start Pomodoro on "${nextFocusTask.text}"`,
             text: '🍅 Focus Next',
             onclick: () => HB.pomodoro.focusTask(nextFocusTask.id)
-          }) : null
-        );
+          }));
+        }
       }
 
       function renderViewTabs(counts) {

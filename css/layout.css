@@ -34,9 +34,8 @@
   .pomo-actions { display:flex; gap:6px; margin-top:9px; }
   .pomo-actions .btn { flex:1; justify-content:center; padding:6px 7px; }
   .pomo-status { margin-top:7px; min-height:1.1em; font-size:.68rem; }
+  .pomo-status:empty { display:none; }
   .sidebar-workspace { display:flex; flex-direction:column; gap:7px; }
-  .sidebar-section-heading { display:flex; align-items:center; gap:9px; padding:0 8px 4px; font-size:.91rem; }
-  .sidebar-section-heading > span { color:var(--accent); font-size:1.05rem; }
   .sidebar-group { border-radius:10px; }
   .sidebar-group-toggle { display:flex; align-items:center; width:100%; gap:9px; padding:9px 9px; border:0; border-radius:9px; background:transparent; color:var(--text); cursor:pointer; text-align:left; font-size:.82rem; font-weight:650; }
   .sidebar-group-toggle:hover { background:var(--bg-elev); }
@@ -116,7 +115,6 @@
     .sidebar-brand { padding-bottom:10px; }
     .sidebar-pomodoro { max-width:420px; }
     .sidebar-workspace { display:grid; grid-template-columns:1fr; align-items:start; gap:5px 10px; }
-    .sidebar-section-heading { grid-column:1/-1; }
     .sidebar-scroll { flex:1 1 auto; padding:0; gap:12px; overflow:visible; }
     .sidebar-footer { position:sticky; bottom:0; margin-top:0; }
     .container { padding:16px 14px 48px; }

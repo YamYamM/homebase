@@ -2390,3 +2390,419 @@
     }
   }
 
+  /* ---------------- Alarms Utility Tab ---------------- */
+  .alarms-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 920px;
+    margin: 0 auto;
+  }
+
+  .alarms-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .alarms-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .alarms-hint {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text-dim);
+  }
+
+  .alarms-missed-banner {
+    background: color-mix(in srgb, var(--danger) 12%, var(--bg-card));
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border));
+    border-radius: var(--radius-lg);
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .alarms-missed-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--danger);
+    font-size: 0.88rem;
+  }
+
+  .alarms-missed-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .alarms-missed-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: var(--text);
+  }
+
+  .alarms-quick-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .alarms-quick-input {
+    flex: 1 1 220px;
+  }
+
+  .alarms-quick-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .alarms-composer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .alarms-mode-tabs {
+    display: inline-flex;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .alarms-mode-tab {
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .alarms-mode-tab.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  .alarms-composer-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .alarms-fields-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .alarms-fields-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px;
+  }
+
+  .alarms-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .alarms-day-pills,
+  .alarms-cron-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .alarms-day-pill {
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--text-muted);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .alarms-day-pill.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .alarms-cron-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .alarms-cron-preview {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alarms-cron-preview.is-error {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  }
+
+  .alarms-composer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .alarms-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .alarm-row {
+    display: grid;
+    grid-template-columns: auto minmax(86px, auto) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 12px 16px;
+    transition: border-color 0.15s ease, opacity 0.15s ease;
+  }
+
+  .alarm-row:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+
+  .alarm-row.is-disabled {
+    opacity: 0.62;
+  }
+
+  .alarm-row.is-missed {
+    border-color: color-mix(in srgb, var(--danger) 50%, var(--border));
+  }
+
+  .alarm-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .alarm-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .alarm-switch-track {
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    position: relative;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .alarm-switch-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+
+  .alarm-switch input:checked + .alarm-switch-track {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .alarm-switch input:checked + .alarm-switch-track::after {
+    transform: translateX(16px);
+    background: var(--accent-fg);
+  }
+
+  .alarm-switch input:focus-visible + .alarm-switch-track {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .alarm-time-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alarm-time {
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .alarm-countdown {
+    font-size: 0.74rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .alarm-info-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .alarm-label {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .alarm-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .alarm-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+
+  .alarm-badge.is-danger {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  }
+
+  .alarm-badge.is-accent {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+
+  .alarm-actions-col {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .alarms-empty {
+    text-align: center;
+    padding: 28px 16px;
+    background: var(--bg-card);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+    color: var(--text-muted);
+  }
+
+  .alarms-empty-icon {
+    font-size: 1.8rem;
+    margin-bottom: 6px;
+  }
+
+  .alarms-empty h3 {
+    margin: 0 0 4px;
+    color: var(--text);
+    font-size: 1rem;
+  }
+
+  .alarms-empty p {
+    margin: 0;
+    font-size: 0.84rem;
+  }
+
+  .alarms-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px 14px;
+    align-items: center;
+  }
+
+  .alarms-check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .alarms-sound-row,
+  .alarms-vol-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+
+  .alarms-vol-row input[type="range"] {
+    flex: 1;
+  }
+
+  .alarms-vol-out {
+    min-width: 34px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  @media (max-width: 640px) {
+    .alarm-row {
+      grid-template-columns: auto 1fr auto;
+    }
+    .alarm-info-col {
+      grid-column: 1 / -1;
+      order: 4;
+    }
+  }
+

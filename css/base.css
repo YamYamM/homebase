@@ -168,12 +168,61 @@
     gap: 2px;
   }
 
+  .clock-time-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
   .clock-time {
     font-size: 2rem;
     font-weight: 700;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
+  }
+
+  .clock-alarm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+
+  .clock-alarm-pill[hidden] {
+    display: none;
+  }
+
+  .clock-alarm-pill:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .clock-alarm-pill.is-ringing {
+    border-color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 16%, var(--bg-card));
+    color: var(--danger);
+    animation: alarmPillPulse 1.2s ease-in-out infinite;
+  }
+
+  .clock-alarm-pill.is-missed {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  @keyframes alarmPillPulse {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 35%, transparent); }
+    50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--danger) 0%, transparent); }
   }
 
   .clock-date {
@@ -323,6 +372,44 @@
     min-width: 136px;
     padding: 5px 8px;
     font-size: 0.8rem;
+  }
+
+  .customize-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .customize-check input {
+    accent-color: var(--accent);
+  }
+
+  .customize-inline-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .customize-inline-row .select-pill {
+    min-width: 0;
+    max-width: 112px;
+  }
+
+  .customize-inline-row input[type="range"] {
+    width: 96px;
+    accent-color: var(--accent);
+  }
+
+  .customize-vol-out {
+    min-width: 34px;
+    text-align: right;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
   }
 
   .customize-divider {

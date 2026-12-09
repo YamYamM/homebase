@@ -1,7 +1,7 @@
 /* toolbar.js — header buttons, appearance preferences, customize popover, and bulk shortcut actions. */
 (function () {
   const HB = (window.HB = window.HB || {});
-  const { byId, toast } = HB.dom;
+  const { byId, h, clamp, toast } = HB.dom;
   const state = () => HB.store.state;
 
   /* ---- Appearance: reflect saved preferences into the page and the controls ---- */
@@ -114,6 +114,71 @@
     toast(`Cached ${fetched.size} new website icon(s)`);
   }
 
+  function syncAlarmSettings() {
+    const s = state().settings;
+    const chkSound = byId('chkAlarmSound');
+    const selSound = byId('selAlarmSound');
+    const rngVol = byId('rngAlarmVolume');
+    const outVol = byId('outAlarmVolume');
+    const chkNotif = byId('chkAlarmNotif');
+    const lblNotif = byId('lblAlarmNotif');
+
+    const soundEnabled = s.alarmSoundEnabled !== false;
+    const vol = Number.isFinite(Number(s.alarmVolume)) ? clamp(Number(s.alarmVolume), 0, 100) : 75;
+    const notifPerm = ('Notification' in window) ? Notification.permission : 'unsupported';
+    const notifStatus = notifPerm === 'denied'
+      ? 'Blocked in browser'
+      : notifPerm === 'unsupported'
+        ? 'Not supported'
+        : (s.alarmNotificationsEnabled ? 'Enabled' : 'Off');
+
+    if (chkSound) chkSound.checked = soundEnabled;
+    if (selSound) {
+      selSound.value = s.alarmSound || 'digital';
+      selSound.disabled = !soundEnabled;
+    }
+    if (rngVol) {
+      rngVol.value = String(vol);
+      rngVol.disabled = !soundEnabled;
+    }
+    if (outVol) outVol.textContent = `${vol}%`;
+    if (chkNotif) {
+      chkNotif.checked = !!s.alarmNotificationsEnabled && notifPerm === 'granted';
+      chkNotif.disabled = notifPerm === 'unsupported';
+    }
+    if (lblNotif) lblNotif.textContent = `Desktop notifications (${notifStatus})`;
+  }
+
+  function bindAlarmSettings() {
+    const chkSound = byId('chkAlarmSound');
+    const selSound = byId('selAlarmSound');
+    const btnTest = byId('btnTestAlarmSound');
+    const rngVol = byId('rngAlarmVolume');
+    const outVol = byId('outAlarmVolume');
+    const chkNotif = byId('chkAlarmNotif');
+
+    if (selSound && HB.constants?.ALARM_SOUNDS) {
+      selSound.replaceChildren(...HB.constants.ALARM_SOUNDS.map(opt => h('option', { value: opt.value, text: opt.label })));
+    }
+    if (chkSound) chkSound.onchange = e => HB.alarms?.updateSettings({ alarmSoundEnabled: e.target.checked });
+    if (selSound) selSound.onchange = e => HB.alarms?.updateSettings({ alarmSound: e.target.value });
+    if (btnTest) btnTest.onclick = () => HB.alarms?.testSound();
+    if (rngVol) {
+      rngVol.oninput = e => { if (outVol) outVol.textContent = `${e.target.value}%`; };
+      rngVol.onchange = e => HB.alarms?.updateSettings({ alarmVolume: Number(e.target.value) });
+    }
+    if (chkNotif) {
+      chkNotif.onchange = e => {
+        if (e.target.checked) HB.alarms?.requestNotificationPermission();
+        else HB.alarms?.updateSettings({ alarmNotificationsEnabled: false });
+      };
+    }
+
+    syncAlarmSettings();
+    HB.store.on('alarms', syncAlarmSettings);
+    HB.events.on('store:replaced', syncAlarmSettings);
+  }
+
   function init() {
     const btnAdd = byId('btnAddShortcut');
     const btnReset = byId('btnResetLayout');
@@ -144,6 +209,7 @@
     bindSelect('selTheme', 'theme');
     bindSelect('selPattern', 'pattern');
     bindSelect('selDensity', 'density');
+    bindAlarmSettings();
 
     applyAppearance(); // before icons load, so there is no theme flash
     ['appearance', 'prefs'].forEach(topic => HB.store.on(topic, applyAppearance));

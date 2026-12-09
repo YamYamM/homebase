@@ -718,4 +718,68 @@
     flex-shrink: 0;
   }
 
+  /* ---------------- Alarm Ringing Modal ---------------- */
+  .alarm-ringing-backdrop {
+    z-index: 1200;
+  }
+
+  .alarm-ringing-modal {
+    text-align: center;
+  }
+
+  .alarm-ringing-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 4px 18px;
+  }
+
+  .alarm-ringing-badge {
+    font-size: 2.6rem;
+    line-height: 1;
+    animation: alarmRingShake 0.8s ease-in-out infinite;
+  }
+
+  @keyframes alarmRingShake {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    20% { transform: rotate(-12deg) scale(1.06); }
+    40% { transform: rotate(12deg) scale(1.06); }
+    60% { transform: rotate(-8deg) scale(1.03); }
+    80% { transform: rotate(8deg) scale(1.03); }
+  }
+
+  .alarm-ringing-label {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .alarm-ringing-time {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alarm-ringing-extra {
+    font-size: 0.78rem;
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .alarm-ringing-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .alarm-snooze-group,
+  .alarm-dismiss-group {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
 

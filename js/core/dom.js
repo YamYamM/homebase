@@ -132,7 +132,7 @@
     modalClickBound = true;
     document.addEventListener('click', e => {
       if (e.target.classList?.contains('modal-backdrop') && e.target.classList.contains('open')) {
-        if (e.target.id === 'confirmModal') return; // handled by dialog's own cancel
+        if (e.target.id === 'confirmModal' || e.target.id === 'alarmRingingModal') return; // explicit action required
         modal.close(e.target.id);
       }
     });

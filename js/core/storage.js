@@ -155,6 +155,9 @@
             if (!db.objectStoreNames.contains('pomoHistory')) {
               db.createObjectStore('pomoHistory', { keyPath: 'id' });
             }
+            if (!db.objectStoreNames.contains('alarms')) {
+              db.createObjectStore('alarms', { keyPath: 'id' });
+            }
           };
           req.onsuccess = () => {
             const db = req.result;

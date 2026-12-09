@@ -137,6 +137,18 @@
         }
       }
 
+      const importedAlarms = imported.settings?.alarms;
+      if (Array.isArray(importedAlarms)) {
+        const knownAlarmIds = new Set(s.settings.alarms.map(a => a.id));
+        importedAlarms.forEach(alarm => {
+          const normalized = HB.store.normalizeAlarm(alarm);
+          if (!knownAlarmIds.has(normalized.id)) {
+            knownAlarmIds.add(normalized.id);
+            s.settings.alarms.push(normalized);
+          }
+        });
+      }
+
       HB.store.sanitize(s);
     }, HB.constants.TOPICS);
   }

@@ -9,16 +9,16 @@
 
   HB.constants = {
     STORAGE_KEY: 'offline_speed_dial_v4',        // legacy localStorage key (auto-migrated to IndexedDB)
-    SCHEMA_VERSION: 9,
+    SCHEMA_VERSION: 10,
     APP_DB_NAME: 'homebase_db',
-    APP_DB_VERSION: 1,
-    APP_STORES: ['meta', 'profiles', 'categories', 'shortcuts', 'notes', 'todos', 'pomoHistory'],
+    APP_DB_VERSION: 2,
+    APP_STORES: ['meta', 'profiles', 'categories', 'shortcuts', 'notes', 'todos', 'pomoHistory', 'alarms'],
     ICON_DB_NAME: 'offline_speed_dial_icons',
     ICON_STORE: 'icons',
     ICON_BACKOFF_KEY: 'offline_speed_dial_icon_backoff_v1',
 
     // Change-notification topics emitted by the store (see store.js).
-    TOPICS: ['categories', 'shortcuts', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'pomo', 'profiles', 'tab'],
+    TOPICS: ['categories', 'shortcuts', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'pomo', 'alarms', 'profiles', 'tab'],
 
     SEARCH_BANGS: {
       g: { name: 'Google', url: 'https://www.google.com/search?q=' },
@@ -54,7 +54,18 @@
 
     POMO_MODE: { FOCUS: 'Focus', BREAK: 'Break', LONG_BREAK: 'Long Break' },
     POMO_HISTORY_LIMIT: 500,
-    UTILITY_TABS: ['notes', 'todos', 'pomodoro'],
+    UTILITY_TABS: ['notes', 'todos', 'pomodoro', 'alarms'],
+    ALARM_TYPES: ['once', 'recurring', 'cron'],
+    ALARM_REPEATS: ['daily', 'weekdays', 'weekends', 'custom'],
+    ALARM_SOUNDS: [
+      { value: 'digital', label: 'Digital pulse' },
+      { value: 'triad', label: 'Triad chime' },
+      { value: 'soft-bell', label: 'Soft bell' },
+      { value: 'double-bell', label: 'Double bell' },
+      { value: 'ascending', label: 'Ascending notes' },
+      { value: 'low-chime', label: 'Low chime' }
+    ],
+    ALARM_GRACE_MS: 2 * 60 * 1000,
     THEMES: ['midnight', 'paper', 'nord', 'oled'],
     PATTERNS: ['grid', 'dots', 'mesh', 'solid'],
     DENSITIES: ['cozy', 'compact', 'spacious'],

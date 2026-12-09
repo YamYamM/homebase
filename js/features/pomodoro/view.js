@@ -69,7 +69,7 @@
           </details>
         </div>
       </details>
-      <div class="status-text pomo-status" id="pomoStatus" aria-live="polite">Ready for a focus session.</div>
+      <div class="status-text pomo-status" id="pomoStatus" aria-live="polite"></div>
     </div>`;
 
   const els = {};
@@ -220,7 +220,7 @@
       restoreSoundInputs();
       ctrl.restoreFromStore();
       renderTaskOptions();
-      els.status.textContent = 'Ready for a focus session.';
+      els.status.textContent = '';
       render();
     });
 

@@ -14,12 +14,17 @@
   const HB = (window.HB = window.HB || {});
   const {
     STORAGE_KEY, SCHEMA_VERSION, APP_STORES, TOPICS, POMO_MODE, UTILITY_TABS,
+    ALARM_TYPES, ALARM_REPEATS, ALARM_SOUNDS,
     THEMES, PATTERNS, DENSITIES, TODO_VIEWS, TODO_SORTS,
     NOTES_VIEWS, NOTES_SORTS, NOTE_MODES, TODO_RECURRENCE, SWATCHES
   } = HB.constants;
 
   const VALID_RECURRENCE = new Set(TODO_RECURRENCE.map(r => r.value).filter(Boolean));
   const VALID_TABS = ['board', ...UTILITY_TABS];
+  const VALID_ALARM_TYPES = new Set(ALARM_TYPES);
+  const VALID_ALARM_REPEATS = new Set(ALARM_REPEATS);
+  const VALID_ALARM_SOUNDS = new Set(ALARM_SOUNDS.map(s => s.value));
+  const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
   const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
   function defaultState() {
@@ -69,6 +74,11 @@
         pomoSelectedTaskId: '',
         pomoDailyGoal: 4,
         pomoHistory: [],
+        alarms: [],
+        alarmSoundEnabled: true,
+        alarmSound: 'digital',
+        alarmVolume: 75,
+        alarmNotificationsEnabled: false,
         activeProfileId: 'prof-default'
       },
       collapsedSections: {},
@@ -207,6 +217,36 @@
     };
   }
 
+  function normalizeAlarm(alarm) {
+    const raw = alarm && typeof alarm === 'object' ? alarm : {};
+    const now = Date.now();
+    const scheduleType = VALID_ALARM_TYPES.has(raw.scheduleType) ? raw.scheduleType : 'once';
+    const repeat = VALID_ALARM_REPEATS.has(raw.repeat) ? raw.repeat : 'daily';
+    const days = Array.isArray(raw.days)
+      ? [...new Set(raw.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b)
+      : [];
+    const time = typeof raw.time === 'string' && TIME_HHMM_RE.test(raw.time) ? raw.time : '09:00';
+    const toTs = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+
+    return {
+      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : HB.dom.uid('alm'),
+      label: String(raw.label || '').trim() || 'Alarm',
+      enabled: raw.enabled !== false,
+      scheduleType,
+      time,
+      date: normalizeIsoDate(raw.date),
+      repeat,
+      days,
+      cron: typeof raw.cron === 'string' ? raw.cron.trim() : '',
+      nextTriggerAt: toTs(raw.nextTriggerAt),
+      snoozedUntil: toTs(raw.snoozedUntil),
+      lastTriggeredAt: toTs(raw.lastTriggeredAt),
+      missedAt: toTs(raw.missedAt),
+      createdAt: Number(raw.createdAt) || now,
+      updatedAt: Number(raw.updatedAt) || Number(raw.createdAt) || now
+    };
+  }
+
   function normalizeProfile(prof) {
     const raw = prof && typeof prof === 'object' ? prof : {};
     const categories = Array.isArray(raw.categories) ? raw.categories.map(normalizeCategory) : [];
@@ -278,10 +318,16 @@
         ? [normalizeNote({ title: 'Scratchpad', content: state.settings.notes, pinned: true })]
         : [];
     }
-    ['todos', 'pomoHistory', 'notes'].forEach(key => { if (!Array.isArray(state.settings[key])) state.settings[key] = []; });
+    ['todos', 'pomoHistory', 'notes', 'alarms'].forEach(key => { if (!Array.isArray(state.settings[key])) state.settings[key] = []; });
     state.settings.todos = state.settings.todos.map(normalizeTodo);
     state.settings.notes = state.settings.notes.map(normalizeNote);
     state.settings.pomoHistory = state.settings.pomoHistory.map(normalizePomoItem);
+    state.settings.alarms = state.settings.alarms.map(normalizeAlarm);
+    if (typeof state.settings.alarmSoundEnabled !== 'boolean') state.settings.alarmSoundEnabled = true;
+    if (!VALID_ALARM_SOUNDS.has(state.settings.alarmSound)) state.settings.alarmSound = 'digital';
+    const rawAlarmVol = Number(state.settings.alarmVolume);
+    state.settings.alarmVolume = Number.isFinite(rawAlarmVol) ? HB.dom.clamp(Math.round(rawAlarmVol), 0, 100) : 75;
+    if (typeof state.settings.alarmNotificationsEnabled !== 'boolean') state.settings.alarmNotificationsEnabled = false;
     if (!state.collapsedSections || typeof state.collapsedSections !== 'object' || Array.isArray(state.collapsedSections)) {
       state.collapsedSections = {};
     }
@@ -340,7 +386,7 @@
   /** Project the in-memory state into normalized per-store IndexedDB records. */
   function toDbRecords() {
     const snap = serialize({ withIcons: false });
-    const { notes = [], todos = [], pomoHistory = [], ...scalarSettings } = snap.settings;
+    const { notes = [], todos = [], pomoHistory = [], alarms = [], ...scalarSettings } = snap.settings;
     const profiles = [];
     const categories = [];
     const shortcuts = [];
@@ -372,7 +418,8 @@
       shortcuts,
       notes: notes.map((n, order) => ({ ...n, order })),
       todos: todos.map((t, order) => ({ ...t, order })),
-      pomoHistory: pomoHistory.map((h, order) => ({ ...h, order }))
+      pomoHistory: pomoHistory.map((h, order) => ({ ...h, order })),
+      alarms: alarms.map((a, order) => ({ ...a, order }))
     };
   }
 
@@ -423,7 +470,8 @@
         ...scalarSettings,
         notes: [...(rows.notes || [])].sort(byOrder).map(stripOrder),
         todos: [...(rows.todos || [])].sort(byOrder).map(stripOrder),
-        pomoHistory: [...(rows.pomoHistory || [])].sort(byOrder).map(stripOrder)
+        pomoHistory: [...(rows.pomoHistory || [])].sort(byOrder).map(stripOrder),
+        alarms: [...(rows.alarms || [])].sort(byOrder).map(stripOrder)
       }
     };
 
@@ -747,6 +795,7 @@
     normalizeProfile,
     normalizeTodo,
     normalizeNote,
+    normalizeAlarm,
     sanitize
   };
 

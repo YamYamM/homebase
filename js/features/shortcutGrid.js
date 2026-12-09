@@ -343,8 +343,14 @@
   }
 
   function layoutGrid(grid, shortcutMap) {
-    const { cols, rowHeight } = getGridMetrics(grid);
     const cards = $$('.card', grid);
+    // Clear previous placements before measuring so out-of-bounds gridColumnStart
+    // values don't create implicit tracks in getComputedStyle(grid).gridTemplateColumns.
+    cards.forEach(card => {
+      card.style.gridColumnStart = '';
+      card.style.gridRowStart = '';
+    });
+    const { cols, rowHeight } = getGridMetrics(grid);
     const occupied = new Set();
     const placed = new Map();
 
@@ -672,6 +678,9 @@
     ['shortcuts', 'categories', 'filter', 'prefs', 'tab'].forEach(topic => HB.store.on(topic, () => render()));
     HB.store.on('appearance', () => { if (renderedTab === 'board') layoutAll(); });
     HB.events.on('search:changed', () => { if (renderedTab === 'board') render(); });
+    HB.events.on('sidebar:collapsed', () => {
+      if (!drag && !groupDragger.isActive() && renderedTab === 'board') layoutAll();
+    });
     HB.events.on('app:ready', () => render({ force: true }));
     HB.events.on('icons:restored', () => { if (renderedTab === 'board') render(); });
     HB.events.on('store:replaced', () => render({ force: true }));

@@ -155,6 +155,12 @@
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const pomoTodayCount = (settings.pomoHistory || []).filter(item => Number(item.completedAt) >= todayStart).length;
     const pomoBadge = pomoTodayCount ? String(pomoTodayCount) : '';
+    const alarms = settings.alarms || [];
+    const activeAlarmsCount = alarms.filter(a => a.enabled).length;
+    const missedAlarmsCount = alarms.filter(a => Number.isFinite(a.missedAt) && a.missedAt > 0).length;
+    const ringingCount = HB.alarms ? HB.alarms.getRinging().length : 0;
+    const alarmBadge = ringingCount ? '!' : (missedAlarmsCount ? String(missedAlarmsCount) : (activeAlarmsCount ? String(activeAlarmsCount) : ''));
+    const alarmBadgeVariant = (ringingCount || missedAlarmsCount) ? 'is-danger' : '';
 
     const utilityDefs = {
       notes: {
@@ -171,6 +177,11 @@
         id: 'tabPomodoro', tabKey: 'pomodoro', emoji: '🍅', label: 'Focus',
         badge: pomoBadge, active: activeTab === 'pomodoro',
         onActivate: () => HB.store.setActiveTab('pomodoro')
+      },
+      alarms: {
+        id: 'tabAlarms', tabKey: 'alarms', emoji: '⏰', label: 'Alarms',
+        badge: alarmBadge, badgeVariant: alarmBadgeVariant, active: activeTab === 'alarms',
+        onActivate: () => HB.store.setActiveTab('alarms')
       }
     };
     const utilityOrder = settings.utilityTabOrder || HB.constants.UTILITY_TABS;
@@ -406,7 +417,8 @@
     HB.events.on('modal:closed', id => { if (id === 'boardModal') closePicker(); });
 
     renderProfiles();
-    ['tab', 'todos', 'notes', 'pomo', 'appearance'].forEach(topic => HB.store.on(topic, renderProfiles));
+    ['tab', 'todos', 'notes', 'pomo', 'alarms', 'appearance'].forEach(topic => HB.store.on(topic, renderProfiles));
+    HB.events.on('alarms:ringing', renderProfiles);
     HB.store.on('profiles', () => {
       renderProfiles();
       const list = byId('boardManageList');

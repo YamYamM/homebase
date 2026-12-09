@@ -123,7 +123,7 @@
     const eng = ensureEngine();
     eng.reset();
     persistProgress();
-    HB.events.emit('pomo:status', 'Timer reset. Ready for a focus session.');
+    HB.events.emit('pomo:status', 'Timer reset.');
   }
 
   function focusTask(taskId, { start: autoStart = true } = {}) {
