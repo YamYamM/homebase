@@ -13,6 +13,7 @@
   const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
   let activeTabCleanup = null;
   let renderedTab = null;
+  let tabLoadSeq = 0;
 
   /* ---------------- Filtering ---------------- */
 
@@ -45,25 +46,43 @@
   }
 
   function renderUtilityTab(container, tabId) {
-    const tool = HB.tools?.get(tabId);
-    if (!tool) return;
+    const stub = HB.tools?.get(tabId);
+    if (!stub) return;
+    const seq = ++tabLoadSeq;
     const body = h('div', { class: 'tab-tool-body' });
-    const surface = h('section', { class: 'tab-tool-surface', 'aria-label': tool.title },
+    const surface = h('section', { class: 'tab-tool-surface', 'aria-label': stub.title },
       h('header', { class: 'tab-tool-header' },
-        h('span', { class: 'tab-tool-icon', 'aria-hidden': 'true', text: tool.icon }),
-        h('h2', { class: 'tab-tool-title', text: tool.title })
+        h('span', { class: 'tab-tool-icon', 'aria-hidden': 'true', text: stub.icon }),
+        h('h2', { class: 'tab-tool-title', text: stub.title })
       ),
       body
     );
     container.appendChild(surface);
-    const cleanup = tool.render(body, {
-      root: body,
-      store: HB.store,
-      events: HB.events,
-      dom: HB.dom,
-      setBadge: () => {}
-    });
-    if (typeof cleanup === 'function') activeTabCleanup = cleanup;
+
+    const mount = tool => {
+      if (!tool || typeof tool.render !== 'function' || seq !== tabLoadSeq || !body.isConnected) return;
+      const cleanup = tool.render(body, {
+        root: body,
+        store: HB.store,
+        events: HB.events,
+        dom: HB.dom,
+        setBadge: () => {}
+      });
+      if (typeof cleanup === 'function') activeTabCleanup = cleanup;
+    };
+
+    if (!stub.lazy && typeof stub.render === 'function') {
+      mount(stub);
+    } else {
+      HB.tools.load(tabId)
+        .then(mount)
+        .catch(err => {
+          console.error(`[grid] utility tab "${tabId}" failed to load`, err);
+          if (seq === tabLoadSeq && body.isConnected) {
+            body.appendChild(h('div', { class: 'status-text', text: `Failed to load ${stub.title}: ${err.message}` }));
+          }
+        });
+    }
   }
 
   function render({ force = false } = {}) {
@@ -74,6 +93,7 @@
     if (!isBoard && renderedTab === activeTab && !force) return;
 
     cancelActiveDrags();
+    tabLoadSeq += 1;
     if (activeTabCleanup) {
       activeTabCleanup();
       activeTabCleanup = null;
@@ -342,15 +362,25 @@
     return { cols, colGap, rowGap, gridRect, colWidth, rowHeight };
   }
 
-  function layoutGrid(grid, shortcutMap) {
-    const cards = $$('.card', grid);
-    // Clear previous placements before measuring so out-of-bounds gridColumnStart
-    // values don't create implicit tracks in getComputedStyle(grid).gridTemplateColumns.
-    cards.forEach(card => {
-      card.style.gridColumnStart = '';
-      card.style.gridRowStart = '';
+  function patchIcons(updatedIds) {
+    if (renderedTab !== 'board') return;
+    if (Array.isArray(updatedIds) && !updatedIds.length) return;
+    const idSet = Array.isArray(updatedIds) ? new Set(updatedIds) : null;
+    const scMap = new Map(state().shortcuts.map(sc => [sc.id, sc]));
+    const container = byId('gridContainer');
+    if (!container) return;
+
+    $$('.card', container).forEach(card => {
+      const id = card.dataset.id;
+      if (idSet && !idSet.has(id)) return;
+      const sc = scMap.get(id);
+      if (!sc || !sc.iconData || sc.emoji) return;
+      const oldIcon = card.querySelector('.card-icon');
+      if (oldIcon) oldIcon.replaceWith(buildIcon(sc));
     });
-    const { cols, rowHeight } = getGridMetrics(grid);
+  }
+
+  function applyGridPlacement(grid, cards, { cols, rowHeight }, shortcutMap) {
     const occupied = new Set();
     const placed = new Map();
 
@@ -398,8 +428,28 @@
   }
 
   function layoutAll() {
+    const grids = $$('.cards-grid:not(.cards-grid-pinned)');
+    if (!grids.length) return;
     const shortcutMap = new Map(state().shortcuts.map(sc => [sc.id, sc]));
-    $$('.cards-grid:not(.cards-grid-pinned)').forEach(grid => layoutGrid(grid, shortcutMap));
+    const entries = grids.map(grid => ({ grid, cards: $$('.card', grid) }));
+
+    // Phase 1 (Write): clear previous placements across all grids before measuring.
+    entries.forEach(({ cards }) => {
+      cards.forEach(card => {
+        card.style.gridColumnStart = '';
+        card.style.gridRowStart = '';
+      });
+    });
+
+    // Phase 2 (Read): measure all grids in a single layout pass.
+    entries.forEach(entry => {
+      entry.metrics = getGridMetrics(entry.grid);
+    });
+
+    // Phase 3 (Write): apply placements across all grids.
+    entries.forEach(({ grid, cards, metrics }) => {
+      applyGridPlacement(grid, cards, metrics, shortcutMap);
+    });
   }
 
   function getMaxCardRow(grid) {
@@ -682,7 +732,7 @@
       if (!drag && !groupDragger.isActive() && renderedTab === 'board') layoutAll();
     });
     HB.events.on('app:ready', () => render({ force: true }));
-    HB.events.on('icons:restored', () => { if (renderedTab === 'board') render(); });
+    HB.events.on('icons:restored', patchIcons);
     HB.events.on('store:replaced', () => render({ force: true }));
   }
 

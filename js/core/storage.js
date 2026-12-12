@@ -1,7 +1,7 @@
 /* storage.js — the only place that touches localStorage and IndexedDB. */
 (function () {
   const HB = (window.HB = window.HB || {});
-  const { APP_DB_NAME, APP_DB_VERSION, APP_STORES, ICON_DB_NAME, ICON_STORE } = HB.constants;
+  const { APP_DB_NAME, APP_DB_VERSION, APP_STORES, ICON_DB_NAME, ICON_STORE, APPEARANCE_CACHE_KEY } = HB.constants;
 
   /* localStorage (JSON) — used for lightweight prefs/backoff and IDB fallback */
   function getJSON(key, fallback) {
@@ -16,6 +16,13 @@
   /** Throws when the quota is exceeded; callers decide how to report it. */
   function setJSON(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
+  }
+
+  /** Lightweight mirror of appearance prefs for zero-FOUC boot in homepage.html <head>. */
+  function saveAppearanceCache(appearance) {
+    try {
+      setJSON(APPEARANCE_CACHE_KEY, appearance);
+    } catch {}
   }
 
   /* IndexedDB icon cache — native API, no library or install required. */
@@ -77,6 +84,48 @@
         } catch {
           dbPromise = null;
           resolve('');
+        }
+      });
+    },
+
+    async getMany(ids) {
+      const result = new Map();
+      if (!ids || !ids.length) return result;
+      const db = await openIconDb();
+      if (!db) return result;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(ICON_STORE, 'readonly');
+          const store = tx.objectStore(ICON_STORE);
+          ids.forEach(id => {
+            if (!id) return;
+            const req = store.get(id);
+            req.onsuccess = () => {
+              if (req.result?.data) result.set(id, req.result.data);
+            };
+          });
+          tx.oncomplete = () => resolve(result);
+          tx.onerror = tx.onabort = () => resolve(result);
+        } catch {
+          dbPromise = null;
+          resolve(result);
+        }
+      });
+    },
+
+    async putMany(entries) {
+      if (!entries || !entries.length) return;
+      const db = await openIconDb();
+      if (!db) return;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(ICON_STORE, 'readwrite');
+          const store = tx.objectStore(ICON_STORE);
+          entries.forEach(({ id, data }) => { if (id && data) store.put({ id, data }); });
+          tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+        } catch {
+          dbPromise = null;
+          resolve();
         }
       });
     },
@@ -178,6 +227,19 @@
 
   const db = {
     async readAll() {
+      if (window.__hbPreload) {
+        const preload = window.__hbPreload;
+        delete window.__hbPreload;
+        try {
+          const pre = await preload;
+          if (pre && pre.db && pre.rows) {
+            pre.db.onclose = () => { appDbPromise = null; };
+            pre.db.onversionchange = () => { pre.db.close(); appDbPromise = null; };
+            appDbPromise = Promise.resolve(pre.db);
+            return pre.rows;
+          }
+        } catch {}
+      }
       const conn = await openAppDb();
       if (!conn) return null;
       return new Promise(resolve => {
@@ -244,5 +306,5 @@
     }
   };
 
-  HB.storage = { getJSON, setJSON, db, icons };
+  HB.storage = { getJSON, setJSON, saveAppearanceCache, db, icons };
 })();

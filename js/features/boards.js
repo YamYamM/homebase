@@ -14,7 +14,10 @@
     return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#0b1120' : '#ffffff';
   }
 
+  let boardTabSizingApplied = false;
+
   function ensureBoardTabSizing(tabs) {
+    if (boardTabSizingApplied) return;
     const probe = h('span', {
       className: 'board-tab-label',
       text: 'Personal',
@@ -26,6 +29,7 @@
     if (minW > 0) {
       tabs.style.setProperty('--board-tab-min', `${minW}px`);
       tabs.style.setProperty('--board-tab-max', `${Math.ceil(minW * 1.2)}px`);
+      boardTabSizingApplied = true;
     }
   }
 

@@ -36,6 +36,10 @@
     engine.on('state', () => HB.events.emit('pomo:change', getState()));
     engine.on('focusRecorded', recordFocus);
     engine.on('phase', onPhaseComplete);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) engine.sync();
+    });
+    window.addEventListener('focus', () => engine.sync());
     return engine;
   }
 
@@ -81,7 +85,10 @@
       if (linked) {
         toast(`Focus complete — "${linked.text}"`, {
           label: '✓ Mark Done',
-          onClick: () => HB.events.emit('todo:complete', linked.id)
+          onClick: async () => {
+            if (!HB.todos) await HB.tools.load('todos');
+            HB.events.emit('todo:complete', linked.id);
+          }
         });
       }
     }

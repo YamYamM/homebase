@@ -9,6 +9,8 @@
   /* ---------------- Mounting tools ---------------- */
 
   const navItems = new Map(); // tool id -> nav button
+  const mountedPanels = new Map(); // tool id -> root element
+  let openSeq = 0;
 
   function toolContext(tool, root) {
     return {
@@ -51,8 +53,11 @@
   }
 
   function mountPanel(tool) {
-    const root = h('div', { class: 'ws-panel', id: 'ws-' + tool.id });
+    let root = mountedPanels.get(tool.id);
+    if (root) return root;
+    root = h('div', { class: 'ws-panel', id: 'ws-' + tool.id });
     byId('toolPanelBody').appendChild(root);
+    mountedPanels.set(tool.id, root);
     try {
       tool.render(root, toolContext(tool, root));
     } catch (err) {
@@ -60,6 +65,7 @@
       console.error(`[sidebar] tool "${tool.id}" failed to render`, err);
       root.appendChild(h('div', { class: 'status-text', text: `This tool failed to load: ${err.message}` }));
     }
+    return root;
   }
 
   function mountTools() {
@@ -67,9 +73,6 @@
     HB.tools.groups().forEach(group => {
       const panelTools = HB.tools.inGroup(group.id).filter(t => t.surface !== 'tab');
       if (panelTools.length) nav.appendChild(buildGroup(group, panelTools));
-    });
-    HB.tools.list().forEach(tool => {
-      if (tool.surface !== 'tab') mountPanel(tool);
     });
   }
 
@@ -83,21 +86,36 @@
     });
   }
 
-  function openTool(id) {
-    const tool = HB.tools.get(id);
-    if (!tool) return;
-    if (tool.surface === 'tab') {
+  async function openTool(id) {
+    const stub = HB.tools.get(id);
+    if (!stub) return;
+    if (stub.surface === 'tab') {
       if (isToolOpen()) closeTool();
       HB.store.setActiveTab(id);
       return;
     }
-    $$('.ws-panel').forEach(panel => panel.classList.toggle('active', panel.id === 'ws-' + id));
+
+    const seq = ++openSeq;
     syncNavActive(id);
-    byId('toolPanelTitle').textContent = tool.title;
+    byId('toolPanelTitle').textContent = stub.title;
     backdrop().classList.add('open');
     backdrop().setAttribute('aria-hidden', 'false');
     document.body.classList.add('tool-panel-open');
-    if (tool.onOpen) tool.onOpen(toolContext(tool, byId('ws-' + id)));
+
+    let tool = stub;
+    if (stub.lazy || typeof stub.render !== 'function') {
+      try {
+        tool = await HB.tools.load(id);
+      } catch (err) {
+        console.error(`[sidebar] tool "${id}" failed to load`, err);
+        return;
+      }
+      if (seq !== openSeq || !isToolOpen()) return;
+    }
+
+    const root = mountPanel(tool);
+    $$('.ws-panel').forEach(panel => panel.classList.toggle('active', panel === root));
+    if (tool.onOpen) tool.onOpen(toolContext(tool, root));
   }
 
   function closeTool() {

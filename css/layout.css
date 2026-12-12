@@ -14,13 +14,21 @@
   .sidebar-brand-copy { display:flex; flex-direction:column; min-width:0; }
   .sidebar-brand-copy strong { font-size:.94rem; line-height:1.2; }
   .sidebar-brand-copy span { color:var(--text-muted); font-size:.72rem; margin-top:3px; }
+  .pomodoro-card { display:block; margin:0 0 22px; padding:20px 22px; border:1px solid color-mix(in srgb,var(--warning) 34%,transparent); border-radius:16px; background:linear-gradient(120deg, color-mix(in srgb,var(--warning) 10%,transparent), var(--bg-card) 58%); box-shadow:var(--shadow); }
+  .pomo-heading,.workspace-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:14px; }
+  .pomo-heading h2,.workspace-heading h2 { font-size:1.18rem; letter-spacing:-.02em; }
+  .pomo-heading p,.workspace-heading p { color:var(--text-muted); font-size:.84rem; margin-top:3px; }
+  .pomo-eyebrow { color:var(--accent); font-size:.68rem; font-weight:800; letter-spacing:.13em; margin-bottom:3px; }
+  .pomo-clock-badge,.workspace-count { padding:7px 11px; border:1px solid var(--border-strong); border-radius:999px; color:var(--text-muted); font-size:.78rem; white-space:nowrap; }
+  .pomo-body label { display:flex; align-items:center; gap:6px; font-size:.82rem; color:var(--text-muted); }
+  .pomo-body input { background:var(--bg-input); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:6px; }
   .pomodoro-card.sidebar-pomodoro { margin:0; padding:13px 12px 12px; border-color:color-mix(in srgb,var(--warning) 32%,transparent); border-radius:13px; background:linear-gradient(145deg,color-mix(in srgb,var(--warning) 11%,transparent),var(--bg-elev) 68%); box-shadow:none; }
   .sidebar-pomodoro .pomo-heading { margin-bottom:8px; gap:8px; align-items:center; }
   .pomo-collapsed-toggle { display:none; align-items:center; justify-content:center; width:36px; height:36px; border:1px solid color-mix(in srgb,var(--warning) 34%,transparent); border-radius:10px; background:color-mix(in srgb,var(--warning) 12%,transparent); color:var(--text); font-size:1.25rem; cursor:pointer; }
   .sidebar-pomodoro .pomo-heading h2 { font-size:.96rem; }
   .sidebar-pomodoro .pomo-eyebrow { font-size:.6rem; margin-bottom:2px; }
   .sidebar-pomodoro .pomo-clock-badge { font-size:.65rem; padding:4px 7px; }
-  .sidebar-pomodoro #pomoDisplay { margin:5px 0 8px; font-size:1.75rem; line-height:1.2; text-align:center; font-weight:700; }
+  .sidebar-pomodoro #pomoDisplay { margin:5px 0 8px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input); font-family:var(--font-mono); font-size:1.75rem; line-height:1.2; text-align:center; font-weight:700; letter-spacing:-.04em; }
   .pomo-task-row { display:flex; flex-direction:column; gap:4px; margin:8px 0 9px; }
   .pomo-task-row label { color:var(--text-muted); font-size:.7rem; font-weight:650; }
   .pomo-task-row select { width:100%; min-width:0; padding:6px 7px; border:1px solid var(--border); border-radius:7px; background:var(--bg-input); color:var(--text); font-size:.73rem; }

@@ -76,7 +76,8 @@
         kind: 'Todo',
         title: `✓ Complete: ${todo.text}`,
         search: `todo task complete done ${todo.text} ${tagStr}`.toLowerCase(),
-        run: () => {
+        run: async () => {
+          if (!HB.todos) await HB.tools.load('todos');
           if (HB.todos?.toggleDone(todo.id, true)) {
             HB.dom.toast(`Completed "${todo.text}"`);
           }
@@ -96,13 +97,14 @@
 
     if (q) {
       const stripped = query.trim().replace(/^(?:todo|task)\s+/i, '').trim();
-      if (stripped && HB.todos?.addQuick) {
+      if (stripped) {
         const createItem = {
           kind: 'New Todo',
           title: `+ Add Todo: "${stripped}"`,
           search: q,
-          run: () => {
-            const created = HB.todos.addQuick(stripped);
+          run: async () => {
+            if (!HB.todos) await HB.tools.load('todos');
+            const created = HB.todos?.addQuick(stripped);
             if (created) HB.dom.toast(`Added "${created.text}"`);
           }
         };

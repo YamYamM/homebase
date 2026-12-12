@@ -12,7 +12,7 @@
   const CHIME_MAX_MS = 20 * 1000;
   const TITLE_FLASH_MS = 1000;
 
-  let tickTimer = null;
+  let unsubTick = null;
   let chimeTimer = null;
   let chimeSafetyTimer = null;
   let titleTimer = null;
@@ -401,8 +401,10 @@
 
   function init() {
     checkDueAlarms();
-    if (tickTimer) clearInterval(tickTimer);
-    tickTimer = setInterval(checkDueAlarms, 1000);
+    if (unsubTick) unsubTick();
+    unsubTick = HB.worker
+      ? HB.worker.onTick(checkDueAlarms)
+      : (() => { const id = setInterval(checkDueAlarms, 1000); return () => clearInterval(id); })();
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) checkDueAlarms();
     });

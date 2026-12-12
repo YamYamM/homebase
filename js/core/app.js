@@ -24,8 +24,9 @@
         try { init(); } catch (err) { console.error(`[app] feature "${name}" failed to init`, err); }
       });
       HB.events.emit('app:ready');
-      try { await HB.store.restoreIcons(); } catch (err) { console.error('[app] icon restore failed', err); }
-      HB.events.emit('icons:restored');
+      let updatedIconIds = [];
+      try { updatedIconIds = await HB.store.restoreIcons(); } catch (err) { console.error('[app] icon restore failed', err); }
+      HB.events.emit('icons:restored', updatedIconIds);
     }
   };
 })();

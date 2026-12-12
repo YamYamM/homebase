@@ -111,6 +111,7 @@
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
+  :root[data-pattern="grid"] body,
   body[data-pattern="grid"] {
     background-image:
       linear-gradient(to right, var(--pattern-color) 1px, transparent 1px),
@@ -118,16 +119,23 @@
     background-size: 32px 32px;
   }
 
+  :root[data-pattern="dots"] body,
   body[data-pattern="dots"] {
     background-image: radial-gradient(var(--pattern-color) 1.5px, transparent 1.5px);
     background-size: 22px 22px;
   }
 
+  :root[data-pattern="mesh"] body,
   body[data-pattern="mesh"] {
     background-image:
       radial-gradient(at 15% 15%, color-mix(in srgb, var(--accent) 13%, transparent) 0px, transparent 50%),
       radial-gradient(at 85% 20%, color-mix(in srgb, var(--success) 10%, transparent) 0px, transparent 50%),
       radial-gradient(at 50% 90%, color-mix(in srgb, var(--warning) 8%, transparent) 0px, transparent 55%);
+  }
+
+  :root[data-pattern="solid"] body,
+  body[data-pattern="solid"] {
+    background-image: none;
   }
 
   body[data-pattern="solid"] {

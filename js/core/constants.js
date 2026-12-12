@@ -16,6 +16,7 @@
     ICON_DB_NAME: 'offline_speed_dial_icons',
     ICON_STORE: 'icons',
     ICON_BACKOFF_KEY: 'offline_speed_dial_icon_backoff_v1',
+    APPEARANCE_CACHE_KEY: 'homebase_appearance_v1',
 
     // Change-notification topics emitted by the store (see store.js).
     TOPICS: ['categories', 'shortcuts', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'pomo', 'alarms', 'profiles', 'tab'],

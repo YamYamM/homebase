@@ -374,6 +374,22 @@
   let lastSnapshot = null;
   let writeQueue = Promise.resolve();
 
+  function ensureSnapshot() {
+    if (useIndexedDb && !lastSnapshot) {
+      lastSnapshot = buildSnapshot(toDbRecords());
+    }
+  }
+
+  function scheduleSnapshot() {
+    if (!useIndexedDb || lastSnapshot) return;
+    const run = () => { ensureSnapshot(); };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 2000 });
+    } else {
+      setTimeout(run, 300);
+    }
+  }
+
   function recordKey(storeName, record) {
     if (storeName === 'meta') return { raw: record.key, str: String(record.key) };
     if (storeName === 'categories' || storeName === 'shortcuts') {
@@ -598,8 +614,12 @@
     if (hasSchema) {
       const loaded = fromDbRecords(rows);
       state = loaded.state;
-      lastSnapshot = buildSnapshot(toDbRecords());
-      if (loaded.needsSave) save();
+      if (loaded.needsSave) {
+        lastSnapshot = buildSnapshot(toDbRecords());
+        save();
+      } else {
+        scheduleSnapshot();
+      }
       return;
     }
     // First run on IndexedDB: migrate any existing localStorage data, or seed defaults.
@@ -646,6 +666,7 @@
     flush() { return writeQueue; },
 
     update(mutator, topics = []) {
+      ensureSnapshot();
       mutator(state);
       save();
       notify(topics);
@@ -686,25 +707,43 @@
       notify(TOPICS);
       HB.events.emit('store:replaced');
       store.restoreIcons()
-        .then(() => HB.events.emit('icons:restored'))
+        .then(updatedIds => HB.events.emit('icons:restored', updatedIds))
         .catch(err => console.error('[store] icon restore failed', err));
     },
 
     /** Export format — all data & settings, omitting cached favicons (re-fetchable). */
     exportData() { return serialize({ withIcons: false }); },
 
-    /** Fill in icon images from IndexedDB, and migrate legacy inline icons into it. */
+    /** Fill in icon images from IndexedDB in a single batched transaction, and migrate legacy inline icons. */
     async restoreIcons() {
-      await Promise.all(state.shortcuts.map(async sc => {
-        if (!sc.iconData) sc.iconData = await HB.storage.icons.get(sc.id);
-        else await HB.storage.icons.put(sc.id, sc.iconData);
-      }));
+      const missingIds = [];
+      const toPersist = [];
+      state.shortcuts.forEach(sc => {
+        if (!sc.iconData) missingIds.push(sc.id);
+        else toPersist.push({ id: sc.id, data: sc.iconData });
+      });
+
+      const updatedIds = [];
+      if (missingIds.length) {
+        const iconMap = await HB.storage.icons.getMany(missingIds);
+        state.shortcuts.forEach(sc => {
+          if (!sc.iconData && iconMap.has(sc.id)) {
+            sc.iconData = iconMap.get(sc.id);
+            updatedIds.push(sc.id);
+          }
+        });
+      }
+      if (toPersist.length) {
+        await HB.storage.icons.putMany(toPersist);
+      }
+      return updatedIds;
     },
 
     /* ---- Profiles (multi-board) & active tab ---- */
     setActiveTab(tab) {
       const next = VALID_TABS.includes(tab) ? tab : 'board';
       if (state.settings.activeTab === next) return;
+      ensureSnapshot();
       state.settings.activeTab = next;
       save();
       notify(['tab', 'profiles']);
@@ -714,6 +753,7 @@
       const next = normalizeUtilityTabOrder(order);
       const prev = state.settings.utilityTabOrder || UTILITY_TABS;
       if (next.length === prev.length && next.every((id, i) => id === prev[i])) return;
+      ensureSnapshot();
       state.settings.utilityTabOrder = next;
       save();
       notify(['tab']);
@@ -726,15 +766,17 @@
         if (wasOnUtilityTab) store.setActiveTab('board');
         return;
       }
+      ensureSnapshot();
       if (!applyProfileSwitch(targetId)) return;
       save();
       notify(wasOnUtilityTab ? ['profiles', 'categories', 'shortcuts', 'filter', 'tab'] : ['profiles', 'categories', 'shortcuts', 'filter']);
       store.restoreIcons()
-        .then(() => HB.events.emit('icons:restored'))
+        .then(updatedIds => HB.events.emit('icons:restored', updatedIds))
         .catch(err => console.error('[store] icon restore failed', err));
     },
 
     addProfile(name, { color = '', emoji = '' } = {}) {
+      ensureSnapshot();
       const id = HB.dom.uid('prof');
       const defaults = defaultState();
       state.profiles.push({ id, name, color, emoji, categories: defaults.categories, shortcuts: [], collapsedSections: {} });
@@ -746,6 +788,7 @@
     renameProfile(id, name) {
       const prof = state.profiles.find(p => p.id === id);
       if (!prof || !name) return;
+      ensureSnapshot();
       prof.name = name;
       save();
       notify(['profiles']);
@@ -755,6 +798,7 @@
       if (state.profiles.length <= 1) return false;
       const wasActive = state.settings.activeProfileId === id;
       const wasOnUtilityTab = state.settings.activeTab !== 'board';
+      ensureSnapshot();
       if (wasActive) {
         const next = state.profiles.find(p => p.id !== id);
         if (!next || !applyProfileSwitch(next.id)) return false;
@@ -784,7 +828,7 @@
       notify(topics);
       if (wasActive) {
         store.restoreIcons()
-          .then(() => HB.events.emit('icons:restored'))
+          .then(updatedIds => HB.events.emit('icons:restored', updatedIds))
           .catch(err => console.error('[store] icon restore failed', err));
       }
       return true;

@@ -9,7 +9,9 @@
     const { theme, pattern, density, groupByCategory, openNewTab } = state().settings;
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-density', density);
+    document.documentElement.setAttribute('data-pattern', pattern);
     document.body.setAttribute('data-pattern', pattern);
+    HB.storage.saveAppearanceCache({ theme, pattern, density });
 
     const selTheme = byId('selTheme');
     const selPattern = byId('selPattern');

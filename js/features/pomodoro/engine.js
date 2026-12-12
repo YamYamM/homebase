@@ -31,7 +31,8 @@
 
     let currentMode = Object.values(MODE).includes(mode) ? mode : MODE.FOCUS;
     let cycle = Math.max(0, Number(cycleCompleted) || 0);
-    let timer = null;
+    let unsubTick = null;
+    let endsAt = null;
     let focusStartedAt = null;
     let sessionSeconds = 0;
     let activeTask = null;
@@ -42,7 +43,13 @@
     };
     let remaining = durationSeconds(currentMode);
 
-    function stopTimer() { clearInterval(timer); timer = null; }
+    function stopTimer() {
+      if (unsubTick) {
+        unsubTick();
+        unsubTick = null;
+      }
+      endsAt = null;
+    }
 
     function emitState() {
       emit('state');
@@ -50,17 +57,26 @@
     }
 
     function start(task = null) {
-      if (timer) return;
+      if (unsubTick) return;
       if (currentMode === MODE.FOCUS && !focusStartedAt) {
         focusStartedAt = Date.now();
         sessionSeconds = durationSeconds(MODE.FOCUS);
         activeTask = task;
       }
-      timer = setInterval(tick, 1000);
+      endsAt = Date.now() + remaining * 1000;
+      unsubTick = HB.worker
+        ? HB.worker.onTick(tick)
+        : (() => { const id = setInterval(tick, 1000); return () => clearInterval(id); })();
       emitState();
     }
 
-    function pause() { stopTimer(); emitState(); }
+    function pause() {
+      if (endsAt !== null) {
+        remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      }
+      stopTimer();
+      emitState();
+    }
 
     function reset() {
       stopTimer();
@@ -74,8 +90,13 @@
 
     /** Call after the user edits durations: an idle timer picks up the new length. */
     function syncDuration() {
-      if (!timer && !focusStartedAt) remaining = durationSeconds(currentMode);
+      if (!unsubTick && !focusStartedAt) remaining = durationSeconds(currentMode);
       emitState();
+    }
+
+    /** Reconcile remaining time immediately (e.g. when a backgrounded tab regains focus). */
+    function sync() {
+      if (unsubTick) tick();
     }
 
     /** Restore engine state after a full backup import. */
@@ -91,13 +112,18 @@
     }
 
     function tick() {
-      remaining = Math.max(0, remaining - 1);
-      if (remaining > 0) {
-        emit('tick');
-        emit('change');
+      if (endsAt === null) return;
+      const nextRemaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      if (nextRemaining > 0) {
+        if (nextRemaining !== remaining) {
+          remaining = nextRemaining;
+          emit('tick');
+          emit('change');
+        }
         return;
       }
 
+      remaining = 0;
       stopTimer();
       const completedMode = currentMode;
       let message, title, kind;
@@ -135,10 +161,10 @@
     }
 
     return {
-      on, start, pause, reset, syncDuration, restore,
+      on, start, pause, reset, syncDuration, sync, restore,
       get mode() { return currentMode; },
       get remaining() { return remaining; },
-      get running() { return timer !== null; },
+      get running() { return unsubTick !== null; },
       get cycleCompleted() { return cycle; },
       get inFocusSession() { return currentMode === MODE.FOCUS && focusStartedAt !== null; },
       get activeTask() { return activeTask; }
