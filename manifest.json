@@ -3,6 +3,7 @@
   "name": "homebase",
   "version": "1.0.0",
   "description": "Offline-first personal homepage, speed-dial launcher, and developer workspace.",
+  "permissions": ["storage"],
   "chrome_url_overrides": {
     "newtab": "homepage.html"
   },
@@ -14,7 +15,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "homebase@eray.dev",
-      "strict_min_version": "109.0"
+      "strict_min_version": "113.0"
     }
   }
 }

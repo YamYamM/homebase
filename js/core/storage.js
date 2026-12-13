@@ -1,4 +1,4 @@
-/* storage.js — the only place that touches localStorage and IndexedDB. */
+/* storage.js — the only place that touches localStorage, IndexedDB, and the extension sync area. */
 (function () {
   const HB = (window.HB = window.HB || {});
   const { APP_DB_NAME, APP_DB_VERSION, APP_STORES, ICON_DB_NAME, ICON_STORE, APPEARANCE_CACHE_KEY } = HB.constants;
@@ -306,5 +306,23 @@
     }
   };
 
-  HB.storage = { getJSON, setJSON, saveAppearanceCache, db, icons };
+  /* Extension sync area (browser.storage.sync / chrome.storage.sync) — roams via the browser account. */
+  const extApi = (typeof globalThis.browser !== 'undefined' && globalThis.browser.storage)
+    ? globalThis.browser
+    : (typeof globalThis.chrome !== 'undefined' && globalThis.chrome.storage ? globalThis.chrome : null);
+  const syncArea = HB.env && HB.env.isExtension && extApi && extApi.storage.sync ? extApi.storage.sync : null;
+
+  const sync = {
+    available: !!syncArea,
+    get: keys => Promise.resolve(syncArea.get(keys)),
+    set: items => Promise.resolve(syncArea.set(items)),
+    remove: keys => Promise.resolve(syncArea.remove(keys)),
+    /** handler(changes) fires for sync-area changes only. */
+    onChanged(handler) {
+      if (!syncArea) return;
+      extApi.storage.onChanged.addListener((changes, area) => { if (area === 'sync') handler(changes); });
+    }
+  };
+
+  HB.storage = { getJSON, setJSON, saveAppearanceCache, db, icons, sync };
 })();

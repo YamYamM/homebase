@@ -54,7 +54,7 @@ The same package works as a new-tab override in both browsers.
 - **Firefox:** `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → select `manifest.json`.
 - **Store zip:** `./scripts/package.sh` creates `dist/homebase-extension.zip`.
 
-Extension pages forbid `blob:` workers, so extension mode uses packaged workers in `js/workers/`; `file://` keeps the Blob workers. `HB.env` exposes `browser`/`runtime` (also as `data-browser`/`data-runtime` on `<html>`) for per-browser tweaks. Data is stored per install; use Backup export/import to move between browsers. Update the `gecko.id` in `manifest.json` to your own before publishing.
+Extension pages forbid `blob:` workers, so extension mode uses packaged workers in `js/workers/`; `file://` keeps the Blob workers. `HB.env` exposes `browser`/`runtime` (also as `data-browser`/`data-runtime` on `<html>`) for per-browser tweaks. In extension mode data also syncs between devices signed into the same Firefox/Chrome account via `storage.sync` (`js/features/sync.js`: gzipped, chunked, last-write-wins; favicons and view-only settings stay local; ~90 KB cap, a toast warns if exceeded). Across different browsers, use Backup export/import. For Chrome, pin the extension ID with a `key` in `manifest.json` so unpacked installs share one ID. Update the `gecko.id` in `manifest.json` to your own before publishing.
 
 ```
 homebase/
