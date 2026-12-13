@@ -46,6 +46,16 @@ An offline-first personal homepage, speed-dial launcher, and developer workspace
 
 Open `homepage.html` directly in any modern browser—no server or install required.
 
+### As a browser extension (Chrome & Firefox)
+
+The same package works as a new-tab override in both browsers.
+
+- **Chrome/Edge:** `chrome://extensions` → Developer mode → Load unpacked → select this folder.
+- **Firefox:** `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → select `manifest.json`.
+- **Store zip:** `./scripts/package.sh` creates `dist/homebase-extension.zip`.
+
+Extension pages forbid `blob:` workers, so extension mode uses packaged workers in `js/workers/`; `file://` keeps the Blob workers. `HB.env` exposes `browser`/`runtime` (also as `data-browser`/`data-runtime` on `<html>`) for per-browser tweaks. Data is stored per install; use Backup export/import to move between browsers. Update the `gecko.id` in `manifest.json` to your own before publishing.
+
 ```
 homebase/
 ├── homepage.html

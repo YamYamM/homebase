@@ -4,9 +4,23 @@
 
   /**
    * Creates a dedicated Worker from self-contained JS source via a Blob URL.
+   * In extension mode (strict CSP blocks blob: workers) opts.file, a packaged script path, is used instead.
    * Returns { worker, revoke(), terminate() } or null if Workers/Blobs are unavailable.
    */
-  function create(source) {
+  function create(source, opts) {
+    const file = opts && opts.file;
+    if (file && HB.env && HB.env.isExtension && typeof Worker !== 'undefined') {
+      try {
+        const worker = new Worker(file);
+        return {
+          worker,
+          revoke() {},
+          terminate() { try { worker.terminate(); } catch {} }
+        };
+      } catch {
+        return null;
+      }
+    }
     if (
       typeof Worker === 'undefined' ||
       typeof Blob === 'undefined' ||
@@ -62,7 +76,7 @@
   function startTicker() {
     if (tickerHandle || fallbackInterval) return;
     if (!workerBlocked) {
-      const handle = create(TICKER_SRC);
+      const handle = create(TICKER_SRC, { file: 'js/workers/ticker.js' });
       if (handle) {
         tickerHandle = handle;
         handle.worker.onmessage = () => {
