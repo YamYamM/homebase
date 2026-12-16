@@ -3,6 +3,7 @@
   "name": "homebase",
   "version": "1.0.0",
   "description": "Offline-first personal homepage, speed-dial launcher, and developer workspace.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnw5XnY6y8tS4wg2B3mb4xq/sgVpc485jFjGVkv/dk/6mvcPXr/gNgMy+4EX/0nbXl+RiVUCs7t3193vrH22dJ+bYWdX05rsgKCPSH0V71PKsqejJjehtLH7DGeD7JJO5924LobsxcgtMrz9vx1mi02Tp1JPS457TE0aI336cRJKOzBgwOyrUoEwaIhKdoVqmV2EFT8g+w3GI49R08dFZqWuEzM/Mb0r/gG534ZCuVnSnrwDPHjcWYOZL502GHWMhSR0TtT30SVLqxoDVb8bPDEuyjHbarmWgUZHb4Op+dYTvvdxF1m2mXk6JRmFT8LwJ3aQvVYs15kkU26OPRngMZwIDAQAB",
   "permissions": ["storage"],
   "chrome_url_overrides": {
     "newtab": "homepage.html"
