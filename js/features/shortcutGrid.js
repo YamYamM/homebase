@@ -34,15 +34,11 @@
 
   function syncBoardChrome(isBoard) {
     const searchRow = document.querySelector('.search-row');
-    const categoryBar = byId('categoryBar');
     if (searchRow) {
       searchRow.hidden = !isBoard;
       searchRow.style.display = isBoard ? '' : 'none';
     }
-    if (categoryBar) {
-      categoryBar.hidden = !isBoard;
-      categoryBar.style.display = isBoard ? '' : 'none';
-    }
+    if (!isBoard) HB.categories?.closeDropdown?.();
   }
 
   function renderUtilityTab(container, tabId) {

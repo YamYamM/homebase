@@ -142,6 +142,10 @@
   <div class="board-tabs" id="boardTabs" role="tablist" aria-label="Boards"></div>
 
   <div class="search-row">
+    <div class="cat-dropdown" id="catDropdown">
+      <button type="button" class="cat-dropdown-btn" id="catDropdownBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Filter by category"></button>
+      <div class="cat-dropdown-menu" id="catDropdownMenu" role="listbox" aria-label="Categories" hidden></div>
+    </div>
     <div class="search-wrap">
       <span class="search-icon" aria-hidden="true">🔍</span>
       <input type="text" id="searchInput" placeholder="Filter shortcuts or use bangs (g, ddg, gh, mdn, yt)..." autocomplete="off" aria-label="Filter shortcuts" />
@@ -149,8 +153,6 @@
       <span class="search-kbd" id="searchKbd" aria-hidden="true">/</span>
     </div>
   </div>
-
-  <nav class="category-bar" id="categoryBar" aria-label="Categories"></nav>
 
   <main id="gridContainer"></main>
 </div>

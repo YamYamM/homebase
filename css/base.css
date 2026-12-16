@@ -274,7 +274,8 @@
 
   .btn:focus-visible,
   .select-pill:focus-visible,
-  .cat-pill:focus-visible,
+  .cat-dropdown-btn:focus-visible,
+  .cat-dropdown-item:focus-visible,
   .icon-btn:focus-visible,
   .search-clear:focus-visible {
     outline: 2px solid var(--accent);
@@ -647,7 +648,7 @@
   }
 
   .search-row[hidden],
-  .category-bar[hidden] {
+  .cat-dropdown-menu[hidden] {
     display: none !important;
   }
 
@@ -725,40 +726,129 @@
     border-radius: 5px;
   }
 
-  /* Category Tabs */
-  .category-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
+  /* Category Dropdown */
+  .cat-dropdown {
+    position: relative;
+    flex: 0 0 auto;
   }
 
-  .cat-pill {
+  .cat-dropdown-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 13px;
-    border-radius: 999px;
+    gap: 8px;
+    padding: 11px 12px;
+    max-width: 220px;
+    border-radius: 12px;
     border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.45;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .cat-dropdown-btn:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-card-hover);
+  }
+
+  .cat-dropdown-btn[aria-expanded="true"] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+
+  .cat-dropdown-btn.is-filtered {
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg-card));
+  }
+
+  .cat-dropdown-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cat-dropdown-count {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .cat-dropdown-caret {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-left: 2px;
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+  }
+
+  .cat-dropdown-btn[aria-expanded="true"] .cat-dropdown-caret {
+    transform: rotate(180deg);
+  }
+
+  .cat-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 220px;
+    max-width: min(300px, calc(100vw - 32px));
+    max-height: min(360px, 60vh);
+    overflow-y: auto;
+    padding: 5px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
     background: var(--bg-elev);
+    box-shadow: var(--shadow);
+    z-index: var(--z-popover);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    scrollbar-width: thin;
+  }
+
+  .cat-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
     color: var(--text-muted);
     cursor: pointer;
-    font-size: 0.83rem;
+    font-size: 0.84rem;
     font-weight: 500;
-    transition: all 0.15s ease;
+    text-align: left;
+    transition: background 0.12s ease, color 0.12s ease;
   }
 
-  .cat-pill:hover {
+  .cat-dropdown-item:hover,
+  .cat-dropdown-item:focus-visible {
+    background: var(--bg-card-hover);
     color: var(--text);
-    border-color: var(--border-strong);
   }
 
-  .cat-pill.active {
-    background: var(--accent);
-    color: var(--accent-fg);
-    border-color: transparent;
+  .cat-dropdown-item.active {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--text);
     font-weight: 600;
+  }
+
+  .cat-dropdown-item-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cat-dropdown-item .cat-dropdown-count {
+    margin-left: auto;
   }
 
   .cat-dot {
@@ -766,6 +856,20 @@
     height: 8px;
     border-radius: 50%;
     display: inline-block;
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 520px) {
+    .cat-dropdown {
+      flex: 1 1 100%;
+    }
+    .cat-dropdown-btn {
+      width: 100%;
+      max-width: none;
+    }
+    .cat-dropdown-btn .cat-dropdown-caret {
+      margin-left: auto;
+    }
   }
 
 

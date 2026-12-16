@@ -1,4 +1,4 @@
-/* categories.js — category pills above the grid, and the "Manage Categories" modal. */
+/* categories.js — category filter dropdown beside the search bar, and the "Manage Categories" modal. */
 (function () {
   const HB = (window.HB = window.HB || {});
   const { h, byId, clear, toast, modal } = HB.dom;
@@ -45,26 +45,94 @@
     return counts;
   }
 
-  /* ---- Category bar ---- */
+  /* ---- Category dropdown ---- */
 
-  function pill({ active = false, onclick }, ...content) {
-    return h('button', { type: 'button', class: `cat-pill ${active ? 'active' : ''}`, onclick }, ...content);
+  function closeDropdown() {
+    const btn = byId('catDropdownBtn');
+    const menu = byId('catDropdownMenu');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (menu) menu.hidden = true;
   }
 
-  function renderBar() {
-    const bar = byId('categoryBar');
-    if (!bar) return;
-    const active = state().settings.activeCategory;
+  function openDropdown() {
+    const btn = byId('catDropdownBtn');
+    const menu = byId('catDropdownMenu');
+    if (!btn || !menu) return;
+    btn.setAttribute('aria-expanded', 'true');
+    menu.hidden = false;
+    const activeItem = menu.querySelector('.cat-dropdown-item.active') || menu.querySelector('.cat-dropdown-item');
+    if (activeItem) activeItem.focus();
+  }
+
+  function toggleDropdown() {
+    const menu = byId('catDropdownMenu');
+    if (!menu) return;
+    if (menu.hidden) openDropdown();
+    else closeDropdown();
+  }
+
+  function dropdownItem({ id, active = false, color = '', label, count }) {
+    return h('button', {
+      type: 'button',
+      role: 'option',
+      class: `cat-dropdown-item${active ? ' active' : ''}`,
+      'aria-selected': active ? 'true' : 'false',
+      dataset: { categoryId: id },
+      onclick: () => {
+        setActive(id);
+        closeDropdown();
+        byId('catDropdownBtn')?.focus();
+      }
+    },
+      color ? h('span', { class: 'cat-dot', style: { background: color } }) : null,
+      h('span', { class: 'cat-dropdown-item-name', text: label }),
+      h('span', { class: 'cat-dropdown-count', text: String(count) })
+    );
+  }
+
+  function renderDropdown() {
+    const btn = byId('catDropdownBtn');
+    const menu = byId('catDropdownMenu');
+    if (!btn || !menu) return;
+
+    const { categories, shortcuts, settings } = state();
+    const active = settings.activeCategory;
     const counts = shortcutCounts();
-    clear(bar);
+    const visibleCats = categories.filter(c => !c.hidden);
+    const activeCat = visibleCats.find(c => c.id === active);
 
-    bar.appendChild(pill({ active: active === ALL_CATEGORIES, onclick: () => setActive(ALL_CATEGORIES) }, `All (${state().shortcuts.length})`));
+    clear(btn);
+    if (activeCat) {
+      btn.classList.add('is-filtered');
+      btn.appendChild(h('span', { class: 'cat-dot', style: { background: activeCat.color } }));
+      btn.appendChild(h('span', {
+        class: 'cat-dropdown-label',
+        text: `${activeCat.emoji ? activeCat.emoji + ' ' : ''}${activeCat.name}`
+      }));
+      btn.appendChild(h('span', { class: 'cat-dropdown-count', text: String(counts.get(activeCat.id) || 0) }));
+    } else {
+      btn.classList.remove('is-filtered');
+      btn.appendChild(h('span', { class: 'cat-dropdown-label', text: 'All' }));
+      btn.appendChild(h('span', { class: 'cat-dropdown-count', text: String(shortcuts.length) }));
+    }
+    btn.appendChild(h('span', { class: 'cat-dropdown-caret', 'aria-hidden': 'true', text: '▾' }));
 
-    state().categories.filter(c => !c.hidden).forEach(cat => {
-      bar.appendChild(pill({ active: active === cat.id, onclick: () => setActive(cat.id) },
-        h('span', { class: 'cat-dot', style: { background: cat.color } }),
-        `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name} (${counts.get(cat.id) || 0})`
-      ));
+    clear(menu);
+    menu.appendChild(dropdownItem({
+      id: ALL_CATEGORIES,
+      active: !activeCat,
+      label: 'All Categories',
+      count: shortcuts.length
+    }));
+
+    visibleCats.forEach(cat => {
+      menu.appendChild(dropdownItem({
+        id: cat.id,
+        active: active === cat.id,
+        color: cat.color,
+        label: `${cat.emoji ? cat.emoji + ' ' : ''}${cat.name}`,
+        count: counts.get(cat.id) || 0
+      }));
     });
   }
 
@@ -287,10 +355,43 @@
       }
     });
 
-    ['categories', 'shortcuts', 'filter'].forEach(topic => HB.store.on(topic, renderBar));
-    HB.events.on('app:ready', renderBar);
+    const dropdown = byId('catDropdown');
+    const dropdownBtn = byId('catDropdownBtn');
+    const dropdownMenu = byId('catDropdownMenu');
+    if (dropdownBtn && dropdownMenu) {
+      dropdownBtn.addEventListener('click', toggleDropdown);
+      dropdownBtn.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          openDropdown();
+        }
+      });
+      dropdownMenu.addEventListener('keydown', e => {
+        const items = [...dropdownMenu.querySelectorAll('.cat-dropdown-item')];
+        const idx = items.indexOf(document.activeElement);
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeDropdown();
+          dropdownBtn.focus();
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          items[(idx + 1) % items.length]?.focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          items[(idx - 1 + items.length) % items.length]?.focus();
+        } else if (e.key === 'Tab') {
+          closeDropdown();
+        }
+      });
+      document.addEventListener('click', e => {
+        if (dropdown && !dropdown.contains(e.target)) closeDropdown();
+      });
+    }
+
+    ['categories', 'shortcuts', 'filter'].forEach(topic => HB.store.on(topic, renderDropdown));
+    HB.events.on('app:ready', renderDropdown);
   }
 
-  HB.categories = { add, setActive, openManager };
+  HB.categories = { add, setActive, openManager, closeDropdown };
   HB.app.register('categories', init);
 })();
