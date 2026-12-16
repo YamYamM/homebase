@@ -48,30 +48,28 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 14px;
-    border-radius: var(--radius);
+    padding: 13px 14px;
+    border-radius: var(--radius-md);
     background: var(--bg-card);
     border: 1px solid var(--border);
-    box-shadow: var(--shadow);
     text-decoration: none;
     color: var(--text);
-    transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+    transition: border-color 0.14s ease, background 0.14s ease;
     cursor: pointer;
     user-select: none;
   }
 
   [data-density="compact"] .card {
-    padding: 10px 11px;
+    padding: 9px 11px;
     gap: 10px;
   }
 
   [data-density="spacious"] .card {
-    padding: 18px;
+    padding: 17px 18px;
     gap: 14px;
   }
 
   .card:hover {
-    transform: translateY(-2px);
     background: var(--bg-card-hover);
     border-color: var(--border-strong);
   }
@@ -167,13 +165,16 @@
   }
 
   .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: transparent;
     border: none;
     color: var(--text-muted);
     cursor: pointer;
-    padding: 3px 5px;
-    border-radius: 5px;
-    font-size: 0.75rem;
+    padding: 4px 5px;
+    border-radius: var(--radius-sm);
+    font-size: 0.78rem;
   }
 
   .icon-btn:hover {
@@ -191,7 +192,7 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
-    z-index: 100;
+    z-index: var(--z-modal);
   }
 
   .modal-backdrop.open {
@@ -205,7 +206,7 @@
     overflow-y: auto;
     background: var(--bg-elev);
     border: 1px solid var(--border-strong);
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 20px;
     box-shadow: var(--shadow);
   }
@@ -245,6 +246,7 @@
 
   .form-control:focus {
     border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
   }
 
   .form-row {
@@ -439,7 +441,7 @@
 
   .cat-picker-popover {
     position: fixed;
-    z-index: 60;
+    z-index: var(--z-popover);
     display: none;
     padding: 10px;
     border-radius: 12px;
@@ -505,10 +507,21 @@
 
   .empty-state {
     text-align: center;
-    padding: 48px 16px;
+    padding: 36px 20px 44px;
     color: var(--text-muted);
     border: 1px dashed var(--border-strong);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--bg-card) 65%, transparent);
+  }
+
+  .empty-state-art {
+    display: block;
+    width: min(260px, 100%);
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    margin: 0 auto 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
   }
 
   .empty-state-actions {
@@ -537,7 +550,7 @@
     transform: translateY(10px);
     pointer-events: none;
     transition: all 0.2s ease;
-    z-index: 200;
+    z-index: var(--z-toast);
   }
 
   .toast.show {
@@ -569,12 +582,10 @@
   .pinned-header {
     display: flex;
     align-items: center;
-    gap: 7px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-dim);
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
     margin-bottom: 10px;
   }
 
@@ -587,7 +598,7 @@
   /* Card Context Menu */
   .context-menu {
     position: fixed;
-    z-index: 150;
+    z-index: var(--z-context-menu);
     min-width: 190px;
     padding: 6px;
     border-radius: 11px;
@@ -720,7 +731,7 @@
 
   /* ---------------- Alarm Ringing Modal ---------------- */
   .alarm-ringing-backdrop {
-    z-index: 1200;
+    z-index: var(--z-alarm-ringing);
   }
 
   .alarm-ringing-modal {

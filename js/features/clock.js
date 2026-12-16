@@ -1,16 +1,23 @@
 /* clock.js — live clock and date in the page header. */
 (function () {
   const HB = (window.HB = window.HB || {});
+  const { byId, h } = HB.dom;
+  const { pad2 } = HB.date;
 
   function init() {
-    const time = HB.dom.byId('clockTime');
-    const date = HB.dom.byId('clockDate');
+    const time = byId('clockTime');
+    const date = byId('clockDate');
     if (!time || !date) return;
+
+    const hmSpan = h('span', { class: 'clock-hm' });
+    const secSpan = h('span', { class: 'clock-seconds' });
+    time.replaceChildren(hmSpan, secSpan);
 
     function tick() {
       if (document.hidden) return;
       const now = new Date();
-      time.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      hmSpan.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+      secSpan.textContent = `:${pad2(now.getSeconds())}`;
       date.textContent = now.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     }
     tick();

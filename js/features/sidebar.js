@@ -29,8 +29,19 @@
   }
 
   function buildNavItem(tool) {
-    const item = h('button', { class: 'sidebar-nav-item', type: 'button', dataset: { ws: tool.id }, onclick: () => openTool(tool.id) },
-      h('span', { class: 'sidebar-nav-icon', text: tool.icon }),
+    const iconName = `tool-${tool.id}`;
+    const iconNode = HB.ui.hasIcon(iconName)
+      ? h('span', { class: 'sidebar-nav-icon', 'aria-hidden': 'true' }, HB.ui.icon(iconName))
+      : h('span', { class: 'sidebar-nav-icon', 'aria-hidden': 'true', text: tool.icon });
+    const item = h('button', {
+      class: 'sidebar-nav-item',
+      type: 'button',
+      title: tool.title,
+      'aria-label': tool.title,
+      dataset: { ws: tool.id },
+      onclick: () => openTool(tool.id)
+    },
+      iconNode,
       h('span', { class: 'sidebar-nav-label', text: tool.label })
     );
     navItems.set(tool.id, item);
@@ -38,13 +49,17 @@
   }
 
   function buildGroup(group, panelTools) {
+    const groupIconName = `group-${group.id}`;
+    const groupIconNode = HB.ui.hasIcon(groupIconName)
+      ? h('span', { class: 'sidebar-group-icon', 'aria-hidden': 'true' }, HB.ui.icon(groupIconName))
+      : h('span', { class: 'sidebar-group-icon', 'aria-hidden': 'true', text: group.icon });
     const toggle = h('button', {
       class: 'sidebar-group-toggle', type: 'button', dataset: { group: group.id }, 'aria-expanded': String(group.open),
       onclick: () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'))
     },
-      h('span', { class: 'sidebar-group-icon', text: group.icon }),
+      groupIconNode,
       h('span', { class: 'sidebar-group-label', text: group.label }),
-      h('span', { class: 'sidebar-chevron', text: '⌄' })
+      h('span', { class: 'sidebar-chevron', 'aria-hidden': 'true' }, HB.ui.icon('chevron-down'))
     );
     return h('div', { class: 'sidebar-group' },
       toggle,
@@ -136,7 +151,7 @@
       button.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
       const glyph = button.querySelector('.collapse-glyph');
       const label = button.querySelector('.sidebar-footer-label');
-      if (glyph) glyph.textContent = collapsed ? '»' : '«';
+      if (glyph) glyph.replaceChildren(HB.ui.icon(collapsed ? 'chevrons-right' : 'chevrons-left'));
       if (label) label.textContent = collapsed ? 'Expand' : 'Collapse sidebar';
     }
     HB.events.emit('sidebar:collapsed', collapsed);

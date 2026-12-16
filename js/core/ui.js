@@ -247,5 +247,29 @@
     return next;
   }
 
-  HB.ui = { openPicker, closePicker, createListDrag, populateBoardSelect };
+  /* ---- Color Contrast & Inline SVG Icons ---- */
+  function contrastTextColor(hex) {
+    const clean = String(hex || '').replace('#', '');
+    if (clean.length !== 6) return '';
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '';
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#0b1120' : '#ffffff';
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const hasIcon = name => Boolean(byId(`hb-icon-${name}`));
+  function icon(name, className = '') {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', className ? `hb-icon ${className}` : 'hb-icon');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttribute('href', `#hb-icon-${name}`);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  HB.ui = { openPicker, closePicker, createListDrag, populateBoardSelect, contrastTextColor, icon, hasIcon };
 })();

@@ -8,25 +8,32 @@
   // Static markup only (no user data is interpolated), so innerHTML is safe here.
   const TEMPLATE = `
     <div class="pomo-heading">
-      <div><div class="pomo-eyebrow">FOCUS SESSION</div><h2 id="pomodoroHeading">🍅 Pomodoro</h2></div>
-      <button class="pomo-collapsed-toggle" id="pomoCollapsedToggle" type="button" aria-label="Expand sidebar">🍅</button>
-      <span class="pomo-clock-badge">Focus / Break</span>
+      <div class="pomo-title-row">
+        <svg class="hb-icon" aria-hidden="true"><use href="#hb-icon-timer"></use></svg>
+        <h2 id="pomodoroHeading">Focus</h2>
+      </div>
+      <button class="pomo-collapsed-toggle" id="pomoCollapsedToggle" type="button" title="Expand Pomodoro timer" aria-label="Expand sidebar"><svg class="hb-icon"><use href="#hb-icon-timer"></use></svg></button>
+      <span class="pomo-mode-label" id="pomoModeLabel">Focus</span>
     </div>
     <div class="pomo-body">
-      <div class="dev-output" id="pomoDisplay">25:00 · Focus</div>
-      <div class="pomo-task-row">
-        <label for="pomoTaskSelect">Focus task</label>
-        <select id="pomoTaskSelect" aria-label="Task for this focus session"><option value="">No task linked</option></select>
-        <div class="pomo-task-hint" id="pomoTaskHint">Link a focus session to one of your Todos.</div>
+      <div class="pomo-display-wrap">
+        <div id="pomoDisplay">25:00</div>
+        <div class="pomo-progress-track" aria-hidden="true"><div class="pomo-progress-fill" id="pomoProgressFill"></div></div>
       </div>
-      <div class="pomo-cycle-note" id="pomoCycleNote">Focus cycle: 0 / 4</div>
+      <div class="pomo-task-row">
+        <select id="pomoTaskSelect" aria-label="Task for this focus session"><option value="">No task linked</option></select>
+        <div class="pomo-task-hint" id="pomoTaskHint"></div>
+      </div>
+      <div class="pomo-cycle-row">
+        <div class="pomo-cycle-dots" id="pomoCycleDots" aria-hidden="true"></div>
+        <div class="pomo-cycle-note" id="pomoCycleNote">0 / 4</div>
+      </div>
       <div class="pomo-actions">
-        <button type="button" class="btn btn-primary btn-sm" id="pomoStart">Start</button>
-        <button type="button" class="btn btn-sm" id="pomoPause">Pause</button>
-        <button type="button" class="btn btn-sm" id="pomoReset">Reset</button>
+        <button type="button" class="btn btn-primary btn-sm pomo-toggle-btn" id="pomoToggle">Start</button>
+        <button type="button" class="btn btn-sm pomo-reset-btn" id="pomoReset" title="Reset timer" aria-label="Reset timer"><svg class="hb-icon"><use href="#hb-icon-reset"></use></svg></button>
       </div>
       <details class="pomo-config-details" id="pomoSettingsDetails">
-        <summary>⚙ Settings</summary>
+        <summary><svg class="hb-icon" aria-hidden="true"><use href="#hb-icon-sliders"></use></svg><span>Settings</span></summary>
         <div class="pomo-config-body">
           <div class="pomo-settings">
             <label>Focus (min) <input id="pomoFocus" type="number" min="1" max="180" value="25" aria-label="Focus duration in minutes" /></label>
@@ -106,16 +113,49 @@
     const locked = engine.inFocusSession;
     els.task.disabled = locked;
     els.taskHint.textContent = locked && engine.activeTask
-      ? `Linked to: ${engine.activeTask.title}`
-      : settings().todos.length ? 'This task will be attached to the completed focus session.' : 'Add tasks in Todos to link a focus session.';
+      ? `Linked to ${engine.activeTask.title}`
+      : '';
+    els.taskHint.hidden = !els.taskHint.textContent;
+  }
+
+  function phaseTotalSeconds() {
+    const cfg = ctrl.getConfig();
+    const MODE = HB.constants.POMO_MODE;
+    if (engine.mode === MODE.LONG_BREAK) return cfg.longBreak * 60;
+    if (engine.mode === MODE.BREAK) return cfg.break * 60;
+    return cfg.focus * 60;
   }
 
   function render() {
-    els.display.textContent = `${pad2(Math.floor(engine.remaining / 60))}:${pad2(engine.remaining % 60)} · ${engine.mode}`;
+    const total = Math.max(1, phaseTotalSeconds());
+    const elapsed = clamp(total - engine.remaining, 0, total);
+    const pct = Math.round((elapsed / total) * 100);
+    const isRunning = engine.running;
+    const isPaused = !isRunning && engine.remaining < total;
+
+    els.root.classList.toggle('is-running', isRunning);
+    els.display.textContent = `${pad2(Math.floor(engine.remaining / 60))}:${pad2(engine.remaining % 60)}`;
+    if (els.modeLabel) els.modeLabel.textContent = engine.mode;
+    if (els.progressFill) els.progressFill.style.width = `${pct}%`;
+    if (els.toggle) {
+      els.toggle.textContent = isRunning ? 'Pause' : (isPaused ? 'Resume' : 'Start');
+      els.toggle.classList.toggle('btn-primary', !isRunning);
+    }
+
     const target = ctrl.getConfig().longEvery;
+    const done = Math.min(engine.cycleCompleted, target);
+    if (els.cycleDots) {
+      clear(els.cycleDots);
+      for (let i = 0; i < target; i++) {
+        const cls = i < done
+          ? 'pomo-cycle-dot filled'
+          : (i === done && isRunning && engine.mode === HB.constants.POMO_MODE.FOCUS ? 'pomo-cycle-dot is-current' : 'pomo-cycle-dot');
+        els.cycleDots.appendChild(h('span', { class: cls }));
+      }
+    }
     els.cycle.textContent = engine.cycleCompleted >= target
-      ? `${engine.cycleCompleted} focus sessions complete · long break due`
-      : `Focus cycle: ${engine.cycleCompleted} / ${target}`;
+      ? 'Long break due'
+      : `${engine.cycleCompleted} / ${target}`;
     renderControlState();
   }
 
@@ -160,7 +200,12 @@
 
     root.innerHTML = TEMPLATE;
     Object.assign(els, {
-      display: byId('pomoDisplay'), cycle: byId('pomoCycleNote'), status: byId('pomoStatus'),
+      root,
+      display: byId('pomoDisplay'), modeLabel: byId('pomoModeLabel'),
+      progressFill: byId('pomoProgressFill'),
+      cycle: byId('pomoCycleNote'), cycleDots: byId('pomoCycleDots'),
+      toggle: byId('pomoToggle'),
+      status: byId('pomoStatus'),
       task: byId('pomoTaskSelect'), taskHint: byId('pomoTaskHint'),
       focus: byId('pomoFocus'), break: byId('pomoBreak'), longBreak: byId('pomoLongBreak'), longEvery: byId('pomoLongEvery'),
       autoStart: byId('pomoAutoStart'), soundEnabled: byId('pomoSoundEnabled'),
@@ -175,8 +220,7 @@
       else root.removeAttribute('aria-label');
     });
 
-    byId('pomoStart').onclick = () => ctrl.start();
-    byId('pomoPause').onclick = () => ctrl.pause();
+    els.toggle.onclick = () => (engine.running ? ctrl.pause() : ctrl.start());
     byId('pomoReset').onclick = () => ctrl.reset();
 
     const saveTimer = () => {

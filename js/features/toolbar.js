@@ -21,8 +21,14 @@
     if (selTheme) selTheme.value = theme;
     if (selPattern) selPattern.value = pattern;
     if (selDensity) selDensity.value = density;
-    if (btnGroup) btnGroup.textContent = `Group: ${groupByCategory ? 'On' : 'Off'}`;
-    if (btnTarget) btnTarget.textContent = `Open: ${openNewTab ? 'New Tab' : 'Same Tab'}`;
+    if (btnGroup) {
+      btnGroup.setAttribute('aria-pressed', String(!!groupByCategory));
+      btnGroup.title = groupByCategory ? 'Grouped by category (click to flatten)' : 'Group shortcuts by category';
+    }
+    if (btnTarget) {
+      btnTarget.setAttribute('aria-pressed', String(!!openNewTab));
+      btnTarget.title = openNewTab ? 'Opening links in a new tab (click for same tab)' : 'Opening links in the same tab (click for new tab)';
+    }
   }
 
   function bindSelect(id, key) {

@@ -5,14 +5,7 @@
   const state = () => HB.store.state;
   const PICKER_ID = 'boardPickerPopover';
 
-  function contrastTextColor(hex) {
-    const clean = (hex || '').replace('#', '');
-    if (clean.length !== 6) return '';
-    const r = parseInt(clean.slice(0, 2), 16);
-    const g = parseInt(clean.slice(2, 4), 16);
-    const b = parseInt(clean.slice(4, 6), 16);
-    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#0b1120' : '#ffffff';
-  }
+  const { contrastTextColor } = HB.ui;
 
   let boardTabSizingApplied = false;
 

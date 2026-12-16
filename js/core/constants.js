@@ -68,7 +68,7 @@
     ],
     ALARM_GRACE_MS: 2 * 60 * 1000,
     THEMES: ['midnight', 'paper', 'nord', 'oled'],
-    PATTERNS: ['grid', 'dots', 'mesh', 'solid'],
+    PATTERNS: ['studio', 'grid', 'dots', 'mesh', 'solid'],
     DENSITIES: ['cozy', 'compact', 'spacious'],
     TODO_VIEWS: ['today', 'active', 'upcoming', 'all', 'calendar'],
     TODO_SORTS: ['manual', 'priority', 'dueDate', 'created'],

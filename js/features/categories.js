@@ -115,7 +115,7 @@
       btn.appendChild(h('span', { class: 'cat-dropdown-label', text: 'All' }));
       btn.appendChild(h('span', { class: 'cat-dropdown-count', text: String(shortcuts.length) }));
     }
-    btn.appendChild(h('span', { class: 'cat-dropdown-caret', 'aria-hidden': 'true', text: '▾' }));
+    btn.appendChild(h('span', { class: 'cat-dropdown-caret', 'aria-hidden': 'true' }, HB.ui.icon('chevron-down')));
 
     clear(menu);
     menu.appendChild(dropdownItem({
@@ -273,7 +273,7 @@
     });
     const button = (title, text, onclick, extra = '') => h('button', { type: 'button', class: `btn btn-sm ${extra}`, title, text, onclick });
 
-    const dragHandle = h('span', { class: 'cat-drag-handle', title: 'Drag to reorder', 'aria-hidden': 'true', text: '⋮⋮' });
+    const dragHandle = h('span', { class: 'cat-drag-handle', title: 'Drag to reorder', 'aria-hidden': 'true' }, HB.ui.icon('grip'));
     const row = h('div', { class: 'cat-manage-row', dataset: { categoryId: cat.id } },
       dragHandle,
       colorBtn,

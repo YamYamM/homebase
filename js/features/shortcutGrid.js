@@ -136,7 +136,8 @@
         onclick: () => HB.shortcutModal.open()
       }));
       container.appendChild(h('div', { class: 'empty-state' },
-        h('p', { text: shortcuts.length ? 'No shortcuts match your current filter.' : 'No shortcuts yet. Create your first one to get started.' }),
+        !shortcuts.length ? h('img', { class: 'empty-state-art', src: 'assets/empty-desk.jpg', alt: '', decoding: 'async' }) : null,
+        h('p', { text: shortcuts.length ? 'No shortcuts match your current filter.' : 'No shortcuts yet. Add your first shortcut, or import browser bookmarks from Customize.' }),
         actions
       ));
       return;
@@ -165,7 +166,7 @@
     const collapsed = !!state().collapsedSections[cat.id];
     const header = h('div', { class: 'section-header' },
       h('div', { class: 'section-header-left' },
-        h('span', { class: 'section-drag-handle', title: 'Drag group to reorder', 'aria-hidden': 'true', text: '⋮⋮' }),
+        h('span', { class: 'section-drag-handle', title: 'Drag group to reorder', 'aria-hidden': 'true' }, HB.ui.icon('grip')),
         h('button', {
           class: 'section-title-btn', type: 'button',
           onclick: () => {
@@ -242,7 +243,7 @@
     const icon = h('div', { class: 'card-icon' });
     const fallbackColor = sc.color || SWATCHES[0];
     icon.style.background = sc.iconData ? 'var(--bg-input)' : fallbackColor;
-    icon.style.color = 'var(--accent-fg)';
+    icon.style.color = sc.iconData ? 'var(--text)' : (HB.ui.contrastTextColor(fallbackColor) || 'var(--accent-fg)');
     if (sc.emoji) {
       icon.textContent = sc.emoji;
       icon.style.fontSize = '1.25rem';
