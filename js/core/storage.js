@@ -18,11 +18,16 @@
     localStorage.setItem(key, JSON.stringify(value));
   }
 
-  /** Lightweight mirror of appearance prefs for zero-FOUC boot in homepage.html <head>. */
-  function saveAppearanceCache(appearance) {
+  /** Lightweight mirror of appearance & shell prefs for zero-FOUC boot in homepage.html <head>. */
+  function saveAppearanceCache(partial) {
     try {
-      setJSON(APPEARANCE_CACHE_KEY, appearance);
+      const prev = getJSON(APPEARANCE_CACHE_KEY, {}) || {};
+      setJSON(APPEARANCE_CACHE_KEY, { ...prev, ...partial });
     } catch {}
+  }
+
+  function getAppearanceCache() {
+    return getJSON(APPEARANCE_CACHE_KEY, {}) || {};
   }
 
   /* IndexedDB icon cache — native API, no library or install required. */
@@ -91,6 +96,22 @@
     async getMany(ids) {
       const result = new Map();
       if (!ids || !ids.length) return result;
+      if (window.__hbIconsPreload) {
+        const preload = window.__hbIconsPreload;
+        delete window.__hbIconsPreload;
+        try {
+          const pre = await preload;
+          if (pre && pre.db && pre.map) {
+            pre.db.onclose = () => { dbPromise = null; };
+            pre.db.onversionchange = () => { pre.db.close(); dbPromise = null; };
+            dbPromise = Promise.resolve(pre.db);
+            ids.forEach(id => {
+              if (id && pre.map.has(id)) result.set(id, pre.map.get(id));
+            });
+            return result;
+          }
+        } catch {}
+      }
       const db = await openIconDb();
       if (!db) return result;
       return new Promise(resolve => {
@@ -324,5 +345,5 @@
     }
   };
 
-  HB.storage = { getJSON, setJSON, saveAppearanceCache, db, icons, sync };
+  HB.storage = { getJSON, setJSON, saveAppearanceCache, getAppearanceCache, db, icons, sync };
 })();

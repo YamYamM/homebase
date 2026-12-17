@@ -231,5 +231,5 @@
   }
 
   HB.shortcutModal = { open };
-  HB.app.register('shortcutModal', init);
+  HB.app.register('shortcutModal', init, { defer: true });
 })();

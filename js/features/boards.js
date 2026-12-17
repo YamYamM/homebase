@@ -7,25 +7,6 @@
 
   const { contrastTextColor } = HB.ui;
 
-  let boardTabSizingApplied = false;
-
-  function ensureBoardTabSizing(tabs) {
-    if (boardTabSizingApplied) return;
-    const probe = h('span', {
-      className: 'board-tab-label',
-      text: 'Personal',
-      style: 'position:absolute;visibility:hidden;pointer-events:none;min-width:0;max-width:none;font-weight:600;'
-    });
-    tabs.appendChild(probe);
-    const minW = Math.ceil(probe.getBoundingClientRect().width);
-    probe.remove();
-    if (minW > 0) {
-      tabs.style.setProperty('--board-tab-min', `${minW}px`);
-      tabs.style.setProperty('--board-tab-max', `${Math.ceil(minW * 1.2)}px`);
-      boardTabSizingApplied = true;
-    }
-  }
-
   /* ---- Utility tabs (Notes, Todos, Focus) manual ordering ---- */
   let suppressTabClick = false;
 
@@ -55,7 +36,10 @@
     if (el) el.focus();
   }
 
-  function utilityTab({ id, tabKey, emoji, label, badge, badgeVariant = '', active, onActivate }) {
+  function utilityTab({ id, tabKey, iconName, emoji, label, badge, badgeVariant = '', active, onActivate }) {
+    const iconEl = iconName && HB.ui.hasIcon(iconName)
+      ? h('span', { className: 'board-tab-icon', 'aria-hidden': 'true' }, HB.ui.icon(iconName))
+      : h('span', { className: 'board-tab-emoji', 'aria-hidden': 'true', text: emoji });
     const tab = h('div', {
       id,
       className: `board-tab board-tab-utility${active ? ' active' : ''}`,
@@ -75,7 +59,7 @@
       },
       onpointerdown: e => utilityDragger.start(e, tab, tab.parentElement)
     },
-      h('span', { className: 'board-tab-emoji', 'aria-hidden': 'true', text: emoji }),
+      iconEl,
       h('span', { className: 'board-tab-label', text: label }),
       badge ? h('span', { className: `board-tab-badge${badgeVariant ? ' ' + badgeVariant : ''}`, text: badge }) : null
     );
@@ -92,7 +76,6 @@
     const activeId = settings.activeProfileId || (profiles[0] && profiles[0].id) || '';
     const canDelete = profiles.length > 1;
     clear(tabs);
-    ensureBoardTabSizing(tabs);
 
     profiles.forEach(p => {
       const isActive = activeTab === 'board' && p.id === activeId;
@@ -161,22 +144,22 @@
 
     const utilityDefs = {
       notes: {
-        id: 'tabNotes', tabKey: 'notes', emoji: '📝', label: 'Notes',
+        id: 'tabNotes', tabKey: 'notes', iconName: 'tab-notes', emoji: '📝', label: 'Notes',
         badge: notesBadge, active: activeTab === 'notes',
         onActivate: () => HB.store.setActiveTab('notes')
       },
       todos: {
-        id: 'tabTodos', tabKey: 'todos', emoji: '☑', label: 'Todos',
+        id: 'tabTodos', tabKey: 'todos', iconName: 'tab-todos', emoji: '☑', label: 'Todos',
         badge: todoBadge, badgeVariant: todoBadgeVariant, active: activeTab === 'todos',
         onActivate: () => HB.store.setActiveTab('todos')
       },
       pomodoro: {
-        id: 'tabPomodoro', tabKey: 'pomodoro', emoji: '🍅', label: 'Focus',
+        id: 'tabPomodoro', tabKey: 'pomodoro', iconName: 'tab-pomodoro', emoji: '🍅', label: 'Focus',
         badge: pomoBadge, active: activeTab === 'pomodoro',
         onActivate: () => HB.store.setActiveTab('pomodoro')
       },
       alarms: {
-        id: 'tabAlarms', tabKey: 'alarms', emoji: '⏰', label: 'Alarms',
+        id: 'tabAlarms', tabKey: 'alarms', iconName: 'tab-alarms', emoji: '⏰', label: 'Alarms',
         badge: alarmBadge, badgeVariant: alarmBadgeVariant, active: activeTab === 'alarms',
         onActivate: () => HB.store.setActiveTab('alarms')
       }

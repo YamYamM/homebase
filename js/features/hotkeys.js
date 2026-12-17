@@ -56,5 +56,5 @@
     binding.run(e);
   }
 
-  HB.app.register('hotkeys', () => document.addEventListener('keydown', onKeydown));
+  HB.app.register('hotkeys', () => document.addEventListener('keydown', onKeydown), { defer: true });
 })();

@@ -190,5 +190,5 @@
   }
 
   HB.commandPalette = { open };
-  HB.app.register('commandPalette', init);
+  HB.app.register('commandPalette', init, { defer: true });
 })();

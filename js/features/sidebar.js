@@ -144,7 +144,7 @@
 
   /* ---------------- Collapse ---------------- */
 
-  function setCollapsed(collapsed) {
+  function setCollapsed(collapsed, { persist = true } = {}) {
     byId('appShell')?.classList.toggle('sidebar-collapsed', collapsed);
     const button = byId('btnCollapseSidebar');
     if (button) {
@@ -154,11 +154,16 @@
       if (glyph) glyph.replaceChildren(HB.ui.icon(collapsed ? 'chevrons-right' : 'chevrons-left'));
       if (label) label.textContent = collapsed ? 'Expand' : 'Collapse sidebar';
     }
+    if (persist && HB.storage?.saveAppearanceCache) {
+      HB.storage.saveAppearanceCache({ sidebarCollapsed: !!collapsed });
+    }
     HB.events.emit('sidebar:collapsed', collapsed);
   }
 
   function init() {
     mountTools();
+    const cached = HB.storage?.getAppearanceCache?.();
+    if (cached && cached.sidebarCollapsed) setCollapsed(true, { persist: false });
     const closeBtn = byId('closeToolPanel');
     if (closeBtn) closeBtn.onclick = closeTool;
     backdrop()?.addEventListener('click', e => { if (e.target === backdrop()) closeTool(); });

@@ -2,6 +2,7 @@
   :root {
     --bg: #0c0f16;
     --bg-elev: #131722;
+    --bg-sidebar: rgba(16, 20, 30, 0.94);
     --bg-card: rgba(20, 25, 37, 0.92);
     --bg-card-hover: rgba(28, 35, 51, 0.98);
     --bg-input: #0e121b;
@@ -16,6 +17,8 @@
     --success: #34d399;
     --warning: #fbbf24;
     --shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.62);
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 14px -6px rgba(0, 0, 0, 0.42);
+    --shadow-card-hover: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 8px 22px -8px rgba(0, 0, 0, 0.54);
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 14px;
@@ -41,11 +44,12 @@
   [data-theme="paper"] {
     --bg: #f6f4ef;
     --bg-elev: #ece8df;
+    --bg-sidebar: #f1eee7;
     --bg-card: #fffdf9;
     --bg-card-hover: #ffffff;
     --bg-input: #ffffff;
-    --border: rgba(28, 25, 23, 0.12);
-    --border-strong: rgba(28, 25, 23, 0.24);
+    --border: rgba(28, 25, 23, 0.11);
+    --border-strong: rgba(28, 25, 23, 0.22);
     --text: #1c1917;
     --text-muted: #57534e;
     --text-dim: #78716c;
@@ -55,6 +59,8 @@
     --success: #059669;
     --warning: #d97706;
     --shadow: 0 10px 26px -10px rgba(28, 25, 23, 0.16);
+    --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.05), 0 4px 12px -6px rgba(28, 25, 23, 0.08);
+    --shadow-card-hover: 0 2px 4px rgba(28, 25, 23, 0.07), 0 10px 20px -10px rgba(28, 25, 23, 0.14);
     --pattern-color: rgba(28, 25, 23, 0.045);
     --chart-4: #7c3aed;
     --chart-5: #db2777;
@@ -64,6 +70,7 @@
   [data-theme="nord"] {
     --bg: #242933;
     --bg-elev: #2e3440;
+    --bg-sidebar: rgba(41, 47, 58, 0.94);
     --bg-card: rgba(59, 66, 82, 0.85);
     --bg-card-hover: rgba(67, 76, 94, 0.96);
     --bg-input: #2e3440;
@@ -78,6 +85,8 @@
     --success: #a3be8c;
     --warning: #ebcb8b;
     --shadow: 0 10px 28px -8px rgba(15, 18, 24, 0.55);
+    --shadow-card: 0 1px 0 rgba(236, 239, 244, 0.04) inset, 0 4px 12px -6px rgba(15, 18, 24, 0.42);
+    --shadow-card-hover: 0 1px 0 rgba(236, 239, 244, 0.08) inset, 0 8px 20px -8px rgba(15, 18, 24, 0.55);
     --pattern-color: rgba(216, 222, 233, 0.035);
     --chart-4: #b48ead;
     --chart-5: #d08770;
@@ -87,6 +96,7 @@
   [data-theme="oled"] {
     --bg: #000000;
     --bg-elev: #0a0a0a;
+    --bg-sidebar: #060606;
     --bg-card: rgba(15, 15, 15, 0.94);
     --bg-card-hover: rgba(26, 26, 26, 0.98);
     --bg-input: #080808;
@@ -101,6 +111,8 @@
     --success: #4ade80;
     --warning: #facc15;
     --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.9);
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --shadow-card-hover: 0 1px 0 rgba(255, 255, 255, 0.09) inset;
     --pattern-color: rgba(255, 255, 255, 0.03);
   }
 
@@ -173,8 +185,7 @@
 
   /* Header & Clock */
   header.topbar {
-    background: color-mix(in srgb, var(--bg) 90%, var(--bg-elev));
-    border-bottom: 1px solid var(--border);
+    background: transparent;
   }
 
   .topbar-inner {
@@ -183,7 +194,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 18px clamp(18px, 2.1vw, 32px);
+    max-width: 1380px;
+    padding: 20px clamp(18px, 2.1vw, 32px) 6px;
   }
 
   .clock-block {
@@ -342,6 +354,18 @@
   .btn-primary:hover {
     opacity: 0.92;
     background: var(--accent);
+  }
+
+  .btn-tonal {
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg-card));
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+    font-weight: 600;
+  }
+
+  .btn-tonal:hover {
+    background: color-mix(in srgb, var(--accent) 18%, var(--bg-card));
+    border-color: color-mix(in srgb, var(--accent) 44%, transparent);
   }
 
   .btn-danger {
@@ -552,6 +576,28 @@
     flex-shrink: 0;
   }
 
+  .board-tab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    flex-shrink: 0;
+    transition: color 0.15s ease;
+  }
+
+  .board-tab-icon .hb-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .board-tab:hover .board-tab-icon {
+    color: var(--text-muted);
+  }
+
+  .board-tab.active .board-tab-icon {
+    color: var(--accent);
+  }
+
   .board-tab-label {
     display: inline-block;
     min-width: var(--board-tab-min, 7ch);
@@ -750,6 +796,10 @@
     padding: 4px;
     border-radius: var(--radius-sm);
     line-height: 1;
+  }
+
+  .search-clear[hidden] {
+    display: none;
   }
 
   .search-clear:hover {

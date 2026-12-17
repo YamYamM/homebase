@@ -30,7 +30,7 @@
   .cards-grid {
     display: grid;
     gap: 14px;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
 
   [data-density="compact"] .cards-grid {
@@ -52,9 +52,10 @@
     border-radius: var(--radius-md);
     background: var(--bg-card);
     border: 1px solid var(--border);
+    box-shadow: var(--shadow-card);
     text-decoration: none;
     color: var(--text);
-    transition: border-color 0.14s ease, background 0.14s ease;
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
     cursor: pointer;
     user-select: none;
   }
@@ -72,6 +73,7 @@
   .card:hover {
     background: var(--bg-card-hover);
     border-color: var(--border-strong);
+    box-shadow: var(--shadow-card-hover);
   }
 
   .card:focus-visible {

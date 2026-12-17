@@ -29,7 +29,7 @@
         <div class="pomo-cycle-note" id="pomoCycleNote">0 / 4</div>
       </div>
       <div class="pomo-actions">
-        <button type="button" class="btn btn-primary btn-sm pomo-toggle-btn" id="pomoToggle">Start</button>
+        <button type="button" class="btn btn-tonal btn-sm pomo-toggle-btn" id="pomoToggle">Start</button>
         <button type="button" class="btn btn-sm pomo-reset-btn" id="pomoReset" title="Reset timer" aria-label="Reset timer"><svg class="hb-icon"><use href="#hb-icon-reset"></use></svg></button>
       </div>
       <details class="pomo-config-details" id="pomoSettingsDetails">
@@ -135,11 +135,16 @@
 
     els.root.classList.toggle('is-running', isRunning);
     els.display.textContent = `${pad2(Math.floor(engine.remaining / 60))}:${pad2(engine.remaining % 60)}`;
-    if (els.modeLabel) els.modeLabel.textContent = engine.mode;
+    if (els.modeLabel) {
+      const showMode = engine.mode !== HB.constants.POMO_MODE.FOCUS || isRunning || isPaused;
+      els.modeLabel.textContent = isPaused ? 'Paused' : (isRunning && engine.mode === HB.constants.POMO_MODE.FOCUS ? 'Running' : engine.mode);
+      els.modeLabel.hidden = !showMode;
+    }
     if (els.progressFill) els.progressFill.style.width = `${pct}%`;
     if (els.toggle) {
       els.toggle.textContent = isRunning ? 'Pause' : (isPaused ? 'Resume' : 'Start');
-      els.toggle.classList.toggle('btn-primary', !isRunning);
+      els.toggle.classList.toggle('btn-tonal', !isRunning);
+      els.toggle.classList.toggle('btn-primary', false);
     }
 
     const target = ctrl.getConfig().longEvery;

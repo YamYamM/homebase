@@ -21,9 +21,9 @@
     group: 'developer',
 
     render(root) {
-      const input = h('textarea', { class: 'ws-textarea', placeholder: 'Paste JSON here…' });
-      const output = h('textarea', { class: 'ws-textarea', readOnly: true, placeholder: 'Formatted / minified JSON output…' });
-      const status = h('div', { class: 'status-text', 'aria-live': 'polite' });
+      const input = h('textarea', { id: 'jsonInput', class: 'ws-textarea', placeholder: 'Paste JSON here…' });
+      const output = h('textarea', { id: 'jsonOutput', class: 'ws-textarea', readOnly: true, placeholder: 'Formatted / minified JSON output…' });
+      const status = h('span', { class: 'status-text', 'aria-live': 'polite' });
 
       function run(minify) {
         const result = transform(input.value, minify);
@@ -33,14 +33,22 @@
       }
 
       root.append(
-        input,
-        h('div', { class: 'dev-controls' },
+        h('div', { class: 'dev-controls dev-controls-top' },
           h('button', { type: 'button', class: 'btn btn-sm btn-primary', text: 'Format', onclick: () => run(false) }),
           h('button', { type: 'button', class: 'btn btn-sm', text: 'Minify', onclick: () => run(true) }),
-          copyButton(() => output.value, 'Copy output', 'JSON copied')
+          copyButton(() => output.value, 'Copy output', 'JSON copied'),
+          status
         ),
-        output,
-        status
+        h('div', { class: 'dev-grid' },
+          h('div', { class: 'form-group dev-group-last' },
+            h('label', { htmlFor: 'jsonInput', text: 'Input JSON' }),
+            input
+          ),
+          h('div', { class: 'form-group dev-group-last' },
+            h('label', { htmlFor: 'jsonOutput', text: 'Output' }),
+            output
+          )
+        )
       );
     }
   });

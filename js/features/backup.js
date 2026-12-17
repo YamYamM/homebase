@@ -276,5 +276,5 @@
   }
 
   HB.backup = { exportBackup };
-  HB.app.register('backup', init);
+  HB.app.register('backup', init, { defer: true });
 })();

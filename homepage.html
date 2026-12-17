@@ -41,6 +41,10 @@
   <symbol id="hb-icon-tool-gen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M17 6l2.5 2.5M14.5 8.5 17 11"/></symbol>
   <symbol id="hb-icon-tool-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M4 15h16M10 4 8 20M16 4l-2 16"/></symbol>
   <symbol id="hb-icon-tool-converter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></symbol>
+  <symbol id="hb-icon-tab-notes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9l-6-6Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+  <symbol id="hb-icon-tab-todos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8.5 12 2.4 2.4 4.8-5"/></symbol>
+  <symbol id="hb-icon-tab-pomodoro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/></symbol>
+  <symbol id="hb-icon-tab-alarms" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.2 1.5M5.5 3.5 3 6M18.5 3.5 21 6M6.5 19.5 5 21M17.5 19.5 19 21"/></symbol>
 </svg>
 <div class="app-shell" id="appShell">
   <aside class="sidebar" id="appSidebar" aria-label="Workspace navigation">
@@ -151,10 +155,10 @@
     <div class="topbar-inner">
       <div class="clock-block">
         <div class="clock-time-row">
-          <div class="clock-time" id="clockTime">--:--:--</div>
+          <div class="clock-time" id="clockTime">&nbsp;</div>
           <button type="button" class="clock-alarm-pill" id="clockAlarmPill" hidden></button>
         </div>
-        <div class="clock-date" id="clockDate">Loading date...</div>
+        <div class="clock-date" id="clockDate">&nbsp;</div>
       </div>
 
       <div class="toolbar">
@@ -388,46 +392,44 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<!-- Classic scripts (not ES modules) so the page works straight from disk. Order matters: core -> tools -> features -> main. -->
-<script src="js/core/constants.js"></script>
-<script src="js/core/date.js"></script>
-<script src="js/core/cron.js"></script>
-<script src="js/core/events.js"></script>
-<script src="js/core/dom.js"></script>
-<script src="js/core/ui.js"></script>
-<script src="js/core/url.js"></script>
-<script src="js/core/encoding.js"></script>
-<script src="js/core/env.js"></script>
-<script src="js/workers/regex-exec.js"></script>
-<script src="js/core/worker.js"></script>
-<script src="js/core/storage.js"></script>
-<script src="js/core/store.js"></script>
-<script src="js/core/app.js"></script>
+<!-- Classic deferred scripts (not ES modules) so the page paints immediately and works straight from disk. Order matters: core -> tools -> features -> main. -->
+<script defer src="js/core/constants.js"></script>
+<script defer src="js/core/date.js"></script>
+<script defer src="js/core/cron.js"></script>
+<script defer src="js/core/events.js"></script>
+<script defer src="js/core/dom.js"></script>
+<script defer src="js/core/ui.js"></script>
+<script defer src="js/core/url.js"></script>
+<script defer src="js/core/env.js"></script>
+<script defer src="js/core/worker.js"></script>
+<script defer src="js/core/storage.js"></script>
+<script defer src="js/core/store.js"></script>
+<script defer src="js/core/app.js"></script>
 
 <!-- Tools: registry + alarms model load eagerly; all other tool scripts lazy-load on demand via HB.tools.load(). -->
-<script src="js/tools/registry.js"></script>
-<script src="js/tools/alarms/model.js"></script>
+<script defer src="js/tools/registry.js"></script>
+<script defer src="js/tools/alarms/model.js"></script>
 
 <!-- Features -->
-<script src="js/features/icons.js"></script>
-<script src="js/features/clock.js"></script>
-<script src="js/features/sidebar.js"></script>
-<script src="js/features/pomodoro/engine.js"></script>
-<script src="js/features/pomodoro/sounds.js"></script>
-<script src="js/features/pomodoro/controller.js"></script>
-<script src="js/features/pomodoro/view.js"></script>
-<script src="js/features/alarms/controller.js"></script>
-<script src="js/features/alarms/overlay.js"></script>
-<script src="js/features/toolbar.js"></script>
-<script src="js/features/boards.js"></script>
-<script src="js/features/categories.js"></script>
-<script src="js/features/search.js"></script>
-<script src="js/features/shortcutGrid.js"></script>
-<script src="js/features/shortcutModal.js"></script>
-<script src="js/features/backup.js"></script>
-<script src="js/features/sync.js"></script>
-<script src="js/features/commandPalette.js"></script>
-<script src="js/features/hotkeys.js"></script>
-<script src="js/main.js"></script>
+<script defer src="js/features/icons.js"></script>
+<script defer src="js/features/clock.js"></script>
+<script defer src="js/features/sidebar.js"></script>
+<script defer src="js/features/pomodoro/engine.js"></script>
+<script defer src="js/features/pomodoro/sounds.js"></script>
+<script defer src="js/features/pomodoro/controller.js"></script>
+<script defer src="js/features/pomodoro/view.js"></script>
+<script defer src="js/features/alarms/controller.js"></script>
+<script defer src="js/features/alarms/overlay.js"></script>
+<script defer src="js/features/toolbar.js"></script>
+<script defer src="js/features/boards.js"></script>
+<script defer src="js/features/categories.js"></script>
+<script defer src="js/features/search.js"></script>
+<script defer src="js/features/shortcutGrid.js"></script>
+<script defer src="js/features/shortcutModal.js"></script>
+<script defer src="js/features/backup.js"></script>
+<script defer src="js/features/sync.js"></script>
+<script defer src="js/features/commandPalette.js"></script>
+<script defer src="js/features/hotkeys.js"></script>
+<script defer src="js/main.js"></script>
 </body>
 </html>

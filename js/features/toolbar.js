@@ -48,13 +48,20 @@
     const popover = byId('customizePopover');
     const btn = byId('btnCustomize');
     if (!popover || !btn || !popover.classList.contains('open')) return;
-    const rect = btn.getBoundingClientRect();
+    const sidebar = byId('appSidebar');
+    const btnRect = btn.getBoundingClientRect();
     const popRect = popover.getBoundingClientRect();
-    const isCollapsed = byId('appShell')?.classList.contains('sidebar-collapsed');
-    const left = isCollapsed
-      ? Math.min(rect.right + 10, window.innerWidth - popRect.width - 12)
-      : Math.max(12, Math.min(rect.left, window.innerWidth - popRect.width - 12));
-    const top = Math.max(12, rect.top - popRect.height - 8);
+    const isNarrow = window.innerWidth <= 760;
+    let left;
+    let top;
+    if (isNarrow || !sidebar) {
+      left = Math.max(12, Math.min(btnRect.left, window.innerWidth - popRect.width - 12));
+      top = Math.max(12, btnRect.top - popRect.height - 8);
+    } else {
+      const sideRect = sidebar.getBoundingClientRect();
+      left = Math.max(12, Math.min(sideRect.right + 10, window.innerWidth - popRect.width - 12));
+      top = Math.max(12, Math.min(btnRect.bottom - popRect.height, window.innerHeight - popRect.height - 12));
+    }
     popover.style.left = `${left}px`;
     popover.style.top = `${top}px`;
   }
@@ -66,6 +73,7 @@
     popover.classList.toggle('open', open);
     btn.setAttribute('aria-expanded', String(open));
     if (open) positionCustomizePopover();
+    else if (document.activeElement === btn) btn.blur();
   }
 
   const isCustomizeOpen = () => !!byId('customizePopover')?.classList.contains('open');

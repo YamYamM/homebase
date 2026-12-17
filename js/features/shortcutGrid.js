@@ -46,9 +46,13 @@
     if (!stub) return;
     const seq = ++tabLoadSeq;
     const body = h('div', { class: 'tab-tool-body' });
+    const tabIconName = `tab-${tabId}`;
+    const iconEl = HB.ui.hasIcon(tabIconName)
+      ? h('span', { class: 'tab-tool-icon', 'aria-hidden': 'true' }, HB.ui.icon(tabIconName))
+      : h('span', { class: 'tab-tool-icon', 'aria-hidden': 'true', text: stub.icon });
     const surface = h('section', { class: 'tab-tool-surface', 'aria-label': stub.title },
       h('header', { class: 'tab-tool-header' },
-        h('span', { class: 'tab-tool-icon', 'aria-hidden': 'true', text: stub.icon }),
+        iconEl,
         h('h2', { class: 'tab-tool-title', text: stub.title })
       ),
       body
