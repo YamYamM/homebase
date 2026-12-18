@@ -1,0 +1,1428 @@
+/* widgets.css — 12-column Homarr-style board canvas, widget tiles, hover controls, corner resize, and widget bodies */
+
+.board-canvas {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: 84px;
+  gap: 12px;
+  margin-bottom: 22px;
+  position: relative;
+}
+
+.widget-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.widget-tile:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.widget-tile.is-resizing {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent), var(--shadow);
+  z-index: 25;
+}
+
+.widget-tile.widget-floating {
+  position: fixed;
+  z-index: var(--z-modal);
+  margin: 0;
+  pointer-events: none;
+  opacity: 0.94;
+  border-color: var(--accent);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.48);
+  transition: none;
+  cursor: grabbing;
+}
+
+.widget-placeholder {
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+}
+
+body.is-widget-resizing,
+body.is-widget-resizing * {
+  cursor: nwse-resize !important;
+  user-select: none !important;
+}
+
+/* ---- Widget Header & Always-Editable Hover Controls ---- */
+.widget-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-elev) 58%, transparent);
+  cursor: grab;
+  user-select: none;
+  flex-shrink: 0;
+  min-height: 38px;
+}
+
+.widget-header:active {
+  cursor: grabbing;
+}
+
+.widget-header-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.widget-drag-grip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-dim);
+  opacity: 0.55;
+  transition: opacity 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.widget-tile:hover .widget-drag-grip {
+  opacity: 1;
+  color: var(--text-muted);
+}
+
+.widget-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-meta {
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.widget-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.widget-header-action {
+  padding: 3px 8px;
+  font-size: 0.72rem;
+}
+
+.widget-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.widget-tile:hover .widget-controls,
+.widget-tile:focus-within .widget-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.widget-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.widget-preset-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  padding: 2px 5px;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.widget-preset-btn:hover {
+  color: var(--text);
+  background: var(--bg-card-hover);
+}
+
+.widget-preset-btn.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  font-weight: 600;
+}
+
+.widget-ctrl-btn {
+  padding: 3px 5px;
+  font-size: 0.75rem;
+}
+
+.widget-ctrl-danger:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+/* ---- Chromeless Standalone Shortcut Tile ---- */
+.widget-chromeless {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+
+.widget-chromeless:hover {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.widget-chromeless > .widget-body {
+  padding: 0;
+  overflow: visible;
+  height: 100%;
+}
+
+.widget-standalone-card,
+.canvas-shortcut-card {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  touch-action: pan-y;
+}
+
+.canvas-shortcut-card.widget-floating {
+  position: fixed;
+  z-index: var(--z-modal);
+  margin: 0;
+  pointer-events: none;
+  opacity: 0.94;
+  border-color: var(--accent);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+  transition: none;
+  cursor: grabbing;
+}
+
+.widget-chromeless-bar {
+  position: absolute;
+  top: -10px;
+  left: 6px;
+  right: 6px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  cursor: grab;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.widget-chromeless:hover .widget-chromeless-bar,
+.widget-chromeless:focus-within .widget-chromeless-bar {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.widget-chromeless .widget-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---- Corner Resize Handle & Live Size Badge ---- */
+.widget-resize-handle {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  background:
+    linear-gradient(135deg, transparent 48%, var(--text-dim) 48%, var(--text-dim) 56%, transparent 56%),
+    linear-gradient(135deg, transparent 70%, var(--text-dim) 70%, var(--text-dim) 78%, transparent 78%);
+  border-bottom-right-radius: 4px;
+}
+
+.widget-tile:hover .widget-resize-handle,
+.widget-tile.is-resizing .widget-resize-handle {
+  opacity: 0.85;
+}
+
+.widget-resize-handle:hover {
+  opacity: 1;
+  background:
+    linear-gradient(135deg, transparent 48%, var(--accent) 48%, var(--accent) 56%, transparent 56%),
+    linear-gradient(135deg, transparent 70%, var(--accent) 70%, var(--accent) 78%, transparent 78%);
+}
+
+.widget-size-badge {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+
+/* ---- Widget Body & Shared Empty States ---- */
+.widget-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.widget-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  min-height: 70px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  padding: 8px;
+}
+
+.widget-empty-compact {
+  color: var(--text-dim);
+  font-size: 0.76rem;
+  padding: 4px 2px;
+}
+
+/* ---- Category & Pinned Widget Grids ---- */
+.widget-cards-grid {
+  gap: 10px;
+}
+
+[data-card-style="detailed"] .widget-cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+}
+
+[data-card-style="icons"] .widget-cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+/* ---- Todos Widget ---- */
+.widget-inline-form {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.widget-inline-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 0.8rem;
+  outline: none;
+}
+
+.widget-inline-input:focus {
+  border-color: var(--accent);
+}
+
+.widget-todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.widget-todo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-input) 70%, transparent);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.widget-todo-row:hover {
+  border-color: var(--border);
+  background: var(--bg-card-hover);
+}
+
+.widget-todo-row input[type="checkbox"] {
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.widget-todo-prio {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.widget-todo-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-todo-due {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+/* ---- Quick Notes Widget ---- */
+.widget-type-notes .widget-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.widget-note-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.widget-note-select {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.widget-note-area {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  outline: none;
+}
+
+.widget-note-area:focus {
+  border-color: var(--accent);
+}
+
+/* ---- Pomodoro Widget ---- */
+.widget-pomo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  text-align: center;
+}
+
+.widget-pomo-mode {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.widget-pomo.is-running .widget-pomo-mode {
+  color: var(--warning);
+}
+
+.widget-pomo-time {
+  font-family: var(--font-mono);
+  font-size: clamp(1.7rem, 2.4vw, 2.3rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.widget-pomo-bar {
+  width: 100%;
+  max-width: 220px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+
+.widget-pomo-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.35s linear;
+}
+
+.widget-pomo.is-running .widget-pomo-bar-fill {
+  background: var(--warning);
+}
+
+.widget-pomo-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* ---- Alarms & World Clocks Widget ---- */
+.widget-clocks-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.widget-clock-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  min-width: 70px;
+  flex: 1 1 70px;
+}
+
+.widget-clock-label {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-clock-val {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.widget-alarms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.widget-alarm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-input) 70%, transparent);
+  font-size: 0.78rem;
+}
+
+.widget-alarm-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-alarm-when {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.widget-zone-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+/* ---- Widget Picker Modal ---- */
+.widget-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.widget-picker-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.widget-picker-card:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+}
+
+.widget-picker-card.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.widget-picker-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-elev));
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.widget-picker-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.widget-picker-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.widget-picker-title-row strong {
+  font-size: 0.85rem;
+}
+
+.widget-picker-size {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+
+.widget-picker-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+/* ---- Responsive Breakpoints ---- */
+@media (max-width: 1050px) {
+  .board-canvas {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .board-canvas {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+  .widget-tile {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+    min-height: 140px;
+  }
+  .widget-presets,
+  .widget-resize-handle {
+    display: none;
+  }
+  .widget-controls {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (hover: none) {
+  .widget-controls {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* ---- Focus Stats Widget ---- */
+.wg-focus-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 12px;
+  height: 100%;
+}
+
+.wg-ring-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.wg-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.wg-ring-track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 10%, transparent);
+  stroke-width: 5;
+}
+
+.wg-ring-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s ease;
+}
+
+.wg-ring-label {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wg-stat-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.wg-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wg-stat-item strong {
+  font-family: var(--font-mono);
+  font-size: 0.96rem;
+  line-height: 1.1;
+}
+
+.wg-stat-item span {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+/* ---- Mini Calendar Widget ---- */
+.wg-cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.wg-cal-month {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.wg-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.wg-cal-dow {
+  font-size: 0.66rem;
+  color: var(--text-dim);
+  padding: 2px 0;
+  font-weight: 600;
+}
+
+.wg-cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.wg-cal-day:hover {
+  background: var(--bg-card-hover);
+}
+
+.wg-cal-day.is-today {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.wg-cal-day.is-selected {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.wg-cal-dots {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: 1px;
+}
+
+.wg-cal-dot-todo,
+.wg-cal-dot-alarm {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  display: block;
+}
+
+.wg-cal-dot-todo { background: var(--accent); }
+.wg-cal-dot-alarm { background: var(--warning); }
+
+.wg-cal-footer {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.73rem;
+}
+
+.wg-cal-event {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wg-cal-none {
+  color: var(--text-dim);
+}
+
+/* ---- Countdowns Widget ---- */
+.wg-date-input {
+  flex: 0 0 124px;
+}
+
+.wg-cd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wg-cd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-input) 74%, transparent);
+  border: 1px solid var(--border);
+}
+
+.wg-cd-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wg-cd-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wg-cd-date {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
+.wg-cd-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.wg-cd-row.is-soon .wg-cd-badge { color: var(--warning); }
+.wg-cd-row.is-past .wg-cd-badge { color: var(--text-dim); }
+
+/* ---- Habit Tracker Widget ---- */
+.wg-habit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wg-habit-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-input) 74%, transparent);
+}
+
+.wg-habit-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--accent-fg);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.wg-habit-check.is-done {
+  background: var(--success);
+  border-color: var(--success);
+  color: #ffffff;
+}
+
+.wg-habit-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wg-habit-dots {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.wg-habit-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.wg-habit-dot.is-on {
+  background: var(--success);
+}
+
+.wg-habit-streak {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  min-width: 22px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* ---- Compact Link List Widget ---- */
+.wg-link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wg-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--text);
+  font-size: 0.8rem;
+  transition: background 0.12s ease;
+}
+
+.wg-link-row:hover {
+  background: var(--bg-card-hover);
+}
+
+.wg-link-img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.wg-link-ico {
+  font-size: 0.85rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.wg-link-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.wg-link-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wg-link-host {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  max-width: 42%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Command Cheatsheet Widget ---- */
+.wg-snip-label-in {
+  flex: 0 0 88px;
+}
+
+.wg-snip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wg-snip-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wg-snip-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wg-snip-copy:hover {
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+}
+
+.wg-snip-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.wg-snip-code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Quick Calculator Widget ---- */
+.wg-calc-input {
+  width: 100%;
+  font-family: var(--font-mono);
+  margin-bottom: 8px;
+}
+
+.wg-calc-result {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-input));
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: right;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.wg-calc-result:hover {
+  border-color: var(--accent);
+}
+
+.wg-calc-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wg-calc-hist-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.wg-calc-hist-row:hover {
+  background: var(--bg-card-hover);
+  color: var(--text);
+}
+
+/* ---- Live Timestamp Widget ---- */
+.wg-ts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.wg-ts-chip {
+  flex: 1 1 110px;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.wg-ts-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.wg-ts-out {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--accent);
+  min-height: 1.1em;
+}
+
+/* ---- Key & UUID Generator Widget ---- */
+.wg-keygen-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.wg-keygen-out {
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  word-break: break-all;
+}
+
+/* ---- Local Service Status Widget ---- */
+.wg-svc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+
+.wg-svc-hint {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.wg-svc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wg-svc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.8rem;
+}
+
+.wg-svc-row:hover {
+  border-color: var(--accent);
+}
+
+.wg-svc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.wg-svc-dot.is-checking { background: var(--text-dim); }
+.wg-svc-dot.is-up { background: var(--success); box-shadow: 0 0 8px color-mix(in srgb, var(--success) 55%, transparent); }
+.wg-svc-dot.is-down { background: var(--danger); }
+
+.wg-svc-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wg-svc-ms {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+/* ---- Iframe Embed Widget ---- */
+.widget-type-iframe .widget-body {
+  padding: 0;
+  overflow: hidden;
+}
+
+.wg-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background: var(--bg-input);
+}
+
+/* ---- Ambient Quote Widget ---- */
+.wg-quote-wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 4px 6px;
+}
+
+.wg-quote-text {
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.wg-quote-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wg-quote-author {
+  font-style: normal;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+#widgetPickerModal .modal {
+  max-width: 720px;
+}
+
+/* ---- Widget Picker Category Tabs & Embedded Tool Host ---- */
+.widget-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.widget-picker-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.widget-picker-tab {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.widget-picker-tab:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.widget-picker-tab.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-input));
+  color: var(--accent);
+}
+
+.widget-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.wg-tool-host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wg-tool-host .ws-textarea {
+  min-height: 92px;
+}
+
+.wg-tool-host .dev-output {
+  min-height: 44px;
+}
+
+/* ---- Full Pomodoro Widget (Fixed-Size, Non-Resizable) ---- */
+.widget-type-pomodoro .widget-body {
+  padding: 6px 10px 10px;
+}
+
+.pomodoro-card.sidebar-pomodoro.widget-pomo-full {
+  border: none;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+.widget-pomo-full .pomo-heading {
+  display: none;
+}
+
+.wg-svc-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wg-svc-item .wg-svc-row {
+  flex: 1;
+  min-width: 0;
+}
+
+button.wg-ts-out {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  cursor: pointer;
+}

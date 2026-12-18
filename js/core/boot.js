@@ -1,6 +1,6 @@
 /*
  * boot.js — tiny <head> bootstrap (external file for Manifest V3 CSP compatibility).
- * Runs before stylesheets paint to prevent theme/pattern FOUC, kicks off IndexedDB
+ * Runs before stylesheets paint to prevent theme FOUC, kicks off IndexedDB
  * prefetch in parallel with asset loading, and promotes the non-blocking tools.css
  * stylesheet once loaded.
  */
@@ -13,7 +13,7 @@
       const r = document.documentElement;
       if (cachedAppearance.theme) r.setAttribute('data-theme', cachedAppearance.theme);
       if (cachedAppearance.density) r.setAttribute('data-density', cachedAppearance.density);
-      if (cachedAppearance.pattern) r.setAttribute('data-pattern', cachedAppearance.pattern);
+      if (cachedAppearance.cardStyle) r.setAttribute('data-card-style', cachedAppearance.cardStyle);
     }
   } catch {}
 
@@ -78,12 +78,6 @@
   }
 
   function paintEarlyShell() {
-    // Restore collapsed sidebar immediately so it never flashes expanded -> collapsed.
-    if (cachedAppearance && cachedAppearance.sidebarCollapsed) {
-      const shell = document.getElementById('appShell');
-      if (shell) shell.classList.add('sidebar-collapsed');
-    }
-
     // Paint live clock & date on first DOM ready, before IndexedDB resolves.
     const timeEl = document.getElementById('clockTime');
     const dateEl = document.getElementById('clockDate');

@@ -15,7 +15,7 @@
   const {
     STORAGE_KEY, SCHEMA_VERSION, APP_STORES, TOPICS, POMO_MODE, UTILITY_TABS,
     ALARM_TYPES, ALARM_REPEATS, ALARM_SOUNDS,
-    THEMES, PATTERNS, DENSITIES, TODO_VIEWS, TODO_SORTS,
+    THEMES, DENSITIES, CARD_STYLES, TODO_VIEWS, TODO_SORTS,
     NOTES_VIEWS, NOTES_SORTS, NOTE_MODES, TODO_RECURRENCE, SWATCHES
   } = HB.constants;
 
@@ -43,8 +43,8 @@
       ],
       settings: {
         theme: 'midnight',
-        pattern: 'grid',
         density: 'cozy',
+        cardStyle: 'detailed',
         groupByCategory: false,
         openNewTab: false,
         activeCategory: HB.constants.ALL_CATEGORIES,
@@ -81,9 +81,20 @@
         alarmNotificationsEnabled: false,
         activeProfileId: 'prof-default'
       },
+      widgets: [],
       collapsedSections: {},
       profiles: [
-        { id: 'prof-default', name: 'Personal', categories: [], shortcuts: [], collapsedSections: {} }
+        {
+          id: 'prof-default',
+          name: 'Personal',
+          theme: 'midnight',
+          cardStyle: 'detailed',
+          density: 'cozy',
+          categories: [],
+          shortcuts: [],
+          widgets: [],
+          collapsedSections: {}
+        }
       ]
     };
   }
@@ -105,6 +116,49 @@
           state.settings.notes = legacy
             ? [normalizeNote({ title: 'Scratchpad', content: state.settings.notes, pinned: true })]
             : [];
+        }
+      }
+    },
+    {
+      version: 11,
+      run(state) {
+        if (!state.settings.cardStyle) state.settings.cardStyle = 'detailed';
+      }
+    },
+    {
+      version: 12,
+      run(state) {
+        const pat = state.settings.pattern;
+        if (['nature', 'portal', 'wolverine'].includes(pat)) {
+          state.settings.theme = pat;
+        } else if (pat === 'studio' && state.settings.theme !== 'paper') {
+          state.settings.theme = 'studio';
+        }
+        delete state.settings.pattern;
+      }
+    },
+    {
+      version: 13,
+      run(state) {
+        const { theme = 'midnight', cardStyle = 'detailed', density = 'cozy' } = state.settings || {};
+        if (!Array.isArray(state.widgets)) state.widgets = [];
+        if (Array.isArray(state.profiles)) {
+          state.profiles.forEach(p => {
+            if (!p.theme) p.theme = theme;
+            if (!p.cardStyle) p.cardStyle = cardStyle;
+            if (!p.density) p.density = density;
+            if (!Array.isArray(p.widgets)) p.widgets = [];
+          });
+        }
+      }
+    },
+    {
+      version: 14,
+      run(state) {
+        const remap = t => (t === 'studio' || t === 'sakura' ? 'cloud' : t === 'nature' ? 'meadow' : t === 'oled' ? 'midnight' : t);
+        if (state.settings && state.settings.theme) state.settings.theme = remap(state.settings.theme);
+        if (Array.isArray(state.profiles)) {
+          state.profiles.forEach(p => { if (p.theme) p.theme = remap(p.theme); });
         }
       }
     }
@@ -247,21 +301,58 @@
     };
   }
 
-  function normalizeProfile(prof) {
+  function normalizeWidget(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const type = typeof raw.type === 'string' && raw.type.trim() ? raw.type.trim() : '';
+    if (!type) return null;
+    const maxCols = HB.constants.WIDGET_GRID_COLS || 12;
+    const x = Number.isInteger(raw.x) && raw.x >= 0 ? Math.min(raw.x, maxCols - 1) : 0;
+    const y = Number.isInteger(raw.y) && raw.y >= 0 ? raw.y : 0;
+    const w = Number.isInteger(raw.w) && raw.w >= 1 ? Math.min(raw.w, maxCols) : 4;
+    const h = Number.isInteger(raw.h) && raw.h >= 1 ? Math.min(raw.h, 12) : 3;
+    const config = raw.config && typeof raw.config === 'object' && !Array.isArray(raw.config) ? { ...raw.config } : {};
+    return {
+      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : HB.dom.uid('wg'),
+      type,
+      x: Math.min(x, Math.max(0, maxCols - w)),
+      y,
+      w,
+      h,
+      config
+    };
+  }
+
+  function normalizeProfile(prof, fallbackAppearance = {}) {
     const raw = prof && typeof prof === 'object' ? prof : {};
     const categories = Array.isArray(raw.categories) ? raw.categories.map(normalizeCategory) : [];
     const fallbackCatId = (categories[0] && categories[0].id) || 'cat-general';
     const shortcuts = Array.isArray(raw.shortcuts)
       ? raw.shortcuts.map(sc => normalizeShortcut(sc, fallbackCatId)).filter(Boolean)
       : [];
+    const widgets = Array.isArray(raw.widgets)
+      ? raw.widgets.map(normalizeWidget).filter(Boolean)
+      : [];
+    const theme = THEMES.includes(raw.theme)
+      ? raw.theme
+      : (THEMES.includes(fallbackAppearance.theme) ? fallbackAppearance.theme : 'midnight');
+    const cardStyle = CARD_STYLES.includes(raw.cardStyle)
+      ? raw.cardStyle
+      : (CARD_STYLES.includes(fallbackAppearance.cardStyle) ? fallbackAppearance.cardStyle : 'detailed');
+    const density = DENSITIES.includes(raw.density)
+      ? raw.density
+      : (DENSITIES.includes(fallbackAppearance.density) ? fallbackAppearance.density : 'cozy');
     return {
       ...raw,
       id: raw.id || HB.dom.uid('prof'),
       name: String(raw.name || '').trim() || 'Board',
       color: typeof raw.color === 'string' ? raw.color : '',
       emoji: typeof raw.emoji === 'string' ? raw.emoji : '',
+      theme,
+      cardStyle,
+      density,
       categories,
       shortcuts,
+      widgets,
       collapsedSections: raw.collapsedSections && typeof raw.collapsedSections === 'object' && !Array.isArray(raw.collapsedSections)
         ? raw.collapsedSections
         : {}
@@ -292,6 +383,7 @@
     const state = {
       categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : defaults.categories,
       shortcuts: Array.isArray(parsed.shortcuts) ? parsed.shortcuts : [],
+      widgets: Array.isArray(parsed.widgets) ? parsed.widgets : [],
       settings: { ...defaults.settings, ...(parsed.settings || {}) },
       collapsedSections: parsed.collapsedSections || {},
       profiles: Array.isArray(parsed.profiles) && parsed.profiles.length ? parsed.profiles : defaults.profiles
@@ -331,8 +423,19 @@
     if (!state.collapsedSections || typeof state.collapsedSections !== 'object' || Array.isArray(state.collapsedSections)) {
       state.collapsedSections = {};
     }
+    delete state.settings.pattern;
+    if (!THEMES.includes(state.settings.theme)) state.settings.theme = 'midnight';
+    if (!DENSITIES.includes(state.settings.density)) state.settings.density = 'cozy';
+    if (!CARD_STYLES.includes(state.settings.cardStyle)) state.settings.cardStyle = 'detailed';
+
+    state.widgets = Array.isArray(state.widgets) ? state.widgets.map(normalizeWidget).filter(Boolean) : [];
+    const fallbackAppearance = {
+      theme: state.settings.theme,
+      cardStyle: state.settings.cardStyle,
+      density: state.settings.density
+    };
     state.profiles = (Array.isArray(state.profiles) && state.profiles.length ? state.profiles : defaults.profiles)
-      .map(normalizeProfile);
+      .map(p => normalizeProfile(p, fallbackAppearance));
     if (!state.profiles.some(p => p.id === state.settings.activeProfileId)) {
       state.settings.activeProfileId = state.profiles[0].id;
     }
@@ -359,9 +462,6 @@
     state.settings.utilityTabOrder = normalizeUtilityTabOrder(state.settings.utilityTabOrder);
     const rawDailyGoal = Number(state.settings.pomoDailyGoal);
     state.settings.pomoDailyGoal = Number.isFinite(rawDailyGoal) && rawDailyGoal >= 1 ? Math.min(20, Math.floor(rawDailyGoal)) : 4;
-    if (!THEMES.includes(state.settings.theme)) state.settings.theme = 'midnight';
-    if (!PATTERNS.includes(state.settings.pattern)) state.settings.pattern = 'grid';
-    if (!DENSITIES.includes(state.settings.density)) state.settings.density = 'cozy';
   }
 
   function loadFromLocalStorage() {
@@ -413,6 +513,10 @@
         name: prof.name,
         color: prof.color || '',
         emoji: prof.emoji || '',
+        theme: prof.theme || 'midnight',
+        cardStyle: prof.cardStyle || 'detailed',
+        density: prof.density || 'cozy',
+        widgets: Array.isArray(prof.widgets) ? prof.widgets : [],
         collapsedSections: prof.collapsedSections || {},
         order: pOrder
       });
@@ -470,6 +574,10 @@
       name: p.name,
       color: p.color || '',
       emoji: p.emoji || '',
+      theme: p.theme,
+      cardStyle: p.cardStyle,
+      density: p.density,
+      widgets: Array.isArray(p.widgets) ? p.widgets : [],
       collapsedSections: p.collapsedSections || {},
       categories: catsByProfile.get(p.id) || [],
       shortcuts: scByProfile.get(p.id) || []
@@ -480,10 +588,14 @@
       schema: savedSchema,
       categories: activeProf ? activeProf.categories : [],
       shortcuts: activeProf ? activeProf.shortcuts : [],
+      widgets: activeProf ? activeProf.widgets : [],
       collapsedSections: activeProf ? activeProf.collapsedSections : {},
       profiles,
       settings: {
         ...scalarSettings,
+        ...(activeProf && activeProf.theme ? { theme: activeProf.theme } : {}),
+        ...(activeProf && activeProf.cardStyle ? { cardStyle: activeProf.cardStyle } : {}),
+        ...(activeProf && activeProf.density ? { density: activeProf.density } : {}),
         notes: [...(rows.notes || [])].sort(byOrder).map(stripOrder),
         todos: [...(rows.todos || [])].sort(byOrder).map(stripOrder),
         pomoHistory: [...(rows.pomoHistory || [])].sort(byOrder).map(stripOrder),
@@ -552,8 +664,12 @@
       p.id === activeId
         ? {
             ...p,
+            theme: state.settings.theme,
+            cardStyle: state.settings.cardStyle,
+            density: state.settings.density,
             categories: state.categories,
             shortcuts: stripIcons(state.shortcuts),
+            widgets: state.widgets || [],
             collapsedSections: state.collapsedSections
           }
         : { ...p, shortcuts: stripIcons(p.shortcuts || []) }
@@ -646,11 +762,19 @@
     if (currentProf) {
       currentProf.categories = state.categories;
       currentProf.shortcuts = state.shortcuts;
+      currentProf.widgets = state.widgets || [];
       currentProf.collapsedSections = state.collapsedSections;
+      currentProf.theme = state.settings.theme;
+      currentProf.cardStyle = state.settings.cardStyle;
+      currentProf.density = state.settings.density;
     }
     state.categories = targetProf.categories.length ? targetProf.categories : defaultState().categories;
     state.shortcuts = targetProf.shortcuts || [];
+    state.widgets = Array.isArray(targetProf.widgets) ? targetProf.widgets : [];
     state.collapsedSections = targetProf.collapsedSections || {};
+    state.settings.theme = THEMES.includes(targetProf.theme) ? targetProf.theme : state.settings.theme;
+    state.settings.cardStyle = CARD_STYLES.includes(targetProf.cardStyle) ? targetProf.cardStyle : state.settings.cardStyle;
+    state.settings.density = DENSITIES.includes(targetProf.density) ? targetProf.density : state.settings.density;
     state.settings.activeProfileId = targetId;
     state.settings.activeCategory = HB.constants.ALL_CATEGORIES;
     state.settings.activeTab = 'board';
@@ -769,7 +893,9 @@
       ensureSnapshot();
       if (!applyProfileSwitch(targetId)) return;
       save();
-      notify(wasOnUtilityTab ? ['profiles', 'categories', 'shortcuts', 'filter', 'tab'] : ['profiles', 'categories', 'shortcuts', 'filter']);
+      notify(wasOnUtilityTab
+        ? ['profiles', 'categories', 'shortcuts', 'widgets', 'appearance', 'filter', 'tab']
+        : ['profiles', 'categories', 'shortcuts', 'widgets', 'appearance', 'filter']);
       store.restoreIcons()
         .then(updatedIds => HB.events.emit('icons:restored', updatedIds))
         .catch(err => console.error('[store] icon restore failed', err));
@@ -779,10 +905,34 @@
       ensureSnapshot();
       const id = HB.dom.uid('prof');
       const defaults = defaultState();
-      state.profiles.push({ id, name, color, emoji, categories: defaults.categories, shortcuts: [], collapsedSections: {} });
+      state.profiles.push({
+        id,
+        name,
+        color,
+        emoji,
+        theme: state.settings.theme,
+        cardStyle: state.settings.cardStyle,
+        density: state.settings.density,
+        categories: defaults.categories,
+        shortcuts: [],
+        widgets: [],
+        collapsedSections: {}
+      });
       save();
       notify(['profiles']);
       return id;
+    },
+
+    applyAppearanceToAllBoards() {
+      ensureSnapshot();
+      const { theme, cardStyle, density } = state.settings;
+      state.profiles.forEach(p => {
+        p.theme = theme;
+        p.cardStyle = cardStyle;
+        p.density = density;
+      });
+      save();
+      notify(['appearance', 'profiles']);
     },
 
     renameProfile(id, name) {
@@ -821,7 +971,9 @@
       save();
       store.pruneIcons();
       const topics = wasActive
-        ? (wasOnUtilityTab ? ['profiles', 'categories', 'shortcuts', 'filter', 'tab'] : ['profiles', 'categories', 'shortcuts', 'filter'])
+        ? (wasOnUtilityTab
+            ? ['profiles', 'categories', 'shortcuts', 'widgets', 'appearance', 'filter', 'tab']
+            : ['profiles', 'categories', 'shortcuts', 'widgets', 'appearance', 'filter'])
         : ['profiles'];
       if (touchedTodos) topics.push('todos');
       if (touchedNotes) topics.push('notes');
@@ -836,6 +988,7 @@
 
     normalizeCategory,
     normalizeShortcut,
+    normalizeWidget,
     normalizeProfile,
     normalizeTodo,
     normalizeNote,

@@ -93,6 +93,7 @@
     if (!isBoard && renderedTab === activeTab && !force) return;
 
     cancelActiveDrags();
+    HB.boardCanvas?.cleanup?.();
     tabLoadSeq += 1;
     if (activeTabCleanup) {
       activeTabCleanup();
@@ -107,11 +108,11 @@
     }
 
     const items = visibleShortcuts();
-    const { settings, categories, shortcuts } = state();
+    const { settings, categories, shortcuts, widgets = [] } = state();
     const hasQuery = Boolean(HB.search?.getQuery());
     const isFiltered = hasQuery || settings.activeCategory !== ALL_CATEGORIES;
 
-    if (!items.length) {
+    if (!items.length && (isFiltered || !widgets.length)) {
       const actions = h('div', { class: 'empty-state-actions' });
       if (isFiltered) {
         actions.appendChild(h('button', {
@@ -139,29 +140,45 @@
         text: '+ Add Shortcut',
         onclick: () => HB.shortcutModal.open()
       }));
+      if (!isFiltered) {
+        actions.appendChild(h('button', {
+          type: 'button',
+          class: 'btn btn-sm',
+          text: '+ Add Widget',
+          onclick: () => HB.widgetPicker?.open()
+        }));
+      }
       container.appendChild(h('div', { class: 'empty-state' },
         !shortcuts.length ? h('img', { class: 'empty-state-art', src: 'assets/empty-desk.jpg', alt: '', decoding: 'async' }) : null,
-        h('p', { text: shortcuts.length ? 'No shortcuts match your current filter.' : 'No shortcuts yet. Add your first shortcut, or import browser bookmarks from Customize.' }),
+        h('p', { text: shortcuts.length ? 'No shortcuts match your current filter.' : 'No shortcuts yet. Add your first shortcut or widget, or import browser bookmarks from Customize.' }),
         actions
       ));
       return;
     }
 
-    const pinned = !hasQuery ? items.filter(sc => sc.pinned) : [];
-    if (pinned.length) {
-      container.appendChild(h('section', { class: 'pinned-section' },
-        h('div', { class: 'pinned-header' }, h('span', { text: '★' }), h('span', { text: 'Pinned' })),
-        h('div', { class: 'cards-grid cards-grid-pinned' }, pinned.map(sc => buildCard(sc, { pinnedCopy: true })))
-      ));
+    if (isFiltered) {
+      container.appendChild(buildGrid(items, settings.activeCategory));
+      layoutAll();
+      return;
     }
 
-    if (settings.groupByCategory && settings.activeCategory === ALL_CATEGORIES) {
+    const canvasResult = HB.boardCanvas
+      ? HB.boardCanvas.render(container, {
+          visibleShortcuts: items,
+          buildCard,
+          groupByCategory: settings.groupByCategory
+        })
+      : { renderedCount: 0, hasCategoryWidgets: false, renderedShortcuts: false };
+
+    if (!settings.groupByCategory) {
+      if (!canvasResult.renderedShortcuts && items.length) {
+        container.appendChild(buildGrid(items, settings.activeCategory));
+      }
+    } else if (!canvasResult.hasCategoryWidgets && items.length) {
       categories.filter(c => !c.hidden).forEach(cat => {
         const group = items.filter(sc => sc.categoryId === cat.id);
         if (group.length) container.appendChild(renderSection(cat, group));
       });
-    } else {
-      container.appendChild(buildGrid(items, settings.activeCategory));
     }
     layoutAll();
   }
@@ -318,6 +335,8 @@
       onclick: () => { closeContextMenu(); onclick(); }
     });
 
+    const existingTile = (state().widgets || []).find(w => w.type === 'shortcut' && w.config?.shortcutId === sc.id);
+
     menu.append(
       item('↗ Open in New Tab', () => { if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer'); }),
       item('📋 Copy URL', () => { if (safeUrl) HB.dom.copyText(safeUrl, 'URL copied'); }),
@@ -326,6 +345,29 @@
           const target = s.shortcuts.find(t => t.id === sc.id);
           if (target) target.pinned = !target.pinned;
         }, ['shortcuts']);
+      }),
+      item(existingTile ? '▦ Remove Tile from Canvas' : '▦ Place as Canvas Tile', () => {
+        if (existingTile) {
+          HB.store.update(s => {
+            s.widgets = (s.widgets || []).filter(w => w.id !== existingTile.id);
+          }, ['widgets']);
+          HB.dom.toast('Removed tile from canvas');
+        } else {
+          const w = state().settings.cardStyle === 'icons' ? 1 : 2;
+          const created = HB.widgets.createWidget('shortcut', {
+            config: { shortcutId: sc.id },
+            w,
+            h: 1,
+            existing: state().widgets || []
+          });
+          if (created) {
+            HB.store.update(s => {
+              if (!Array.isArray(s.widgets)) s.widgets = [];
+              s.widgets.push(created);
+            }, ['widgets']);
+            HB.dom.toast(`Placed "${sc.title}" on canvas`);
+          }
+        }
       }),
       item('⧉ Duplicate', () => {
         const dupId = HB.dom.uid('sc');
@@ -429,7 +471,7 @@
   }
 
   function layoutAll() {
-    const grids = $$('.cards-grid:not(.cards-grid-pinned)');
+    const grids = $$('.cards-grid:not(.cards-grid-pinned):not(.widget-cards-grid)');
     if (!grids.length) return;
     const shortcutMap = new Map(state().shortcuts.map(sc => [sc.id, sc]));
     const entries = grids.map(grid => ({ grid, cards: $$('.card', grid) }));
@@ -722,12 +764,20 @@
     window.addEventListener('pointermove', moveDrag);
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
+    let lastColTier = window.innerWidth <= 760 ? 1 : window.innerWidth <= 1050 ? 6 : 12;
     window.addEventListener('resize', () => {
-      if (!drag && !groupDragger.isActive() && renderedTab === 'board') layoutAll();
+      if (drag || groupDragger.isActive() || renderedTab !== 'board') return;
+      const nextTier = window.innerWidth <= 760 ? 1 : window.innerWidth <= 1050 ? 6 : 12;
+      if (nextTier !== lastColTier) {
+        lastColTier = nextTier;
+        render();
+      } else {
+        layoutAll();
+      }
     });
 
-    ['shortcuts', 'categories', 'filter', 'prefs', 'tab'].forEach(topic => HB.store.on(topic, () => render()));
-    HB.store.on('appearance', () => { if (renderedTab === 'board') layoutAll(); });
+    ['shortcuts', 'categories', 'widgets', 'filter', 'prefs', 'tab'].forEach(topic => HB.store.on(topic, () => render()));
+    HB.store.on('appearance', () => { if (renderedTab === 'board') render(); });
     HB.events.on('search:changed', () => { if (renderedTab === 'board') render(); });
     HB.events.on('sidebar:collapsed', () => {
       if (!drag && !groupDragger.isActive() && renderedTab === 'board') layoutAll();

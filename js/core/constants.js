@@ -9,7 +9,7 @@
 
   HB.constants = {
     STORAGE_KEY: 'offline_speed_dial_v4',        // legacy localStorage key (auto-migrated to IndexedDB)
-    SCHEMA_VERSION: 10,
+    SCHEMA_VERSION: 14,
     APP_DB_NAME: 'homebase_db',
     APP_DB_VERSION: 2,
     APP_STORES: ['meta', 'profiles', 'categories', 'shortcuts', 'notes', 'todos', 'pomoHistory', 'alarms'],
@@ -19,7 +19,10 @@
     APPEARANCE_CACHE_KEY: 'homebase_appearance_v1',
 
     // Change-notification topics emitted by the store (see store.js).
-    TOPICS: ['categories', 'shortcuts', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'pomo', 'alarms', 'profiles', 'tab'],
+    TOPICS: ['categories', 'shortcuts', 'widgets', 'filter', 'prefs', 'appearance', 'todos', 'notes', 'pomo', 'alarms', 'profiles', 'tab'],
+    WIDGET_GRID_COLS: 12,
+    WIDGET_ROW_HEIGHT: 84,
+    WIDGET_GAP: 12,
 
     SEARCH_BANGS: {
       g: { name: 'Google', url: 'https://www.google.com/search?q=' },
@@ -67,9 +70,9 @@
       { value: 'low-chime', label: 'Low chime' }
     ],
     ALARM_GRACE_MS: 2 * 60 * 1000,
-    THEMES: ['midnight', 'paper', 'nord', 'oled'],
-    PATTERNS: ['studio', 'grid', 'dots', 'mesh', 'solid'],
+    THEMES: ['meadow', 'cloud', 'paper', 'portal', 'wolverine', 'midnight', 'nord'],
     DENSITIES: ['cozy', 'compact', 'spacious'],
+    CARD_STYLES: ['detailed', 'icons'],
     TODO_VIEWS: ['today', 'active', 'upcoming', 'all', 'calendar'],
     TODO_SORTS: ['manual', 'priority', 'dueDate', 'created'],
     NOTES_VIEWS: ['all', 'pinned', 'daily'],

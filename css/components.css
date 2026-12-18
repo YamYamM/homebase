@@ -30,16 +30,16 @@
   .cards-grid {
     display: grid;
     gap: 14px;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   }
 
   [data-density="compact"] .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: 10px;
   }
 
   [data-density="spacious"] .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 18px;
   }
 
@@ -141,6 +141,88 @@
 
   [data-density="compact"] .card-sub {
     display: none;
+  }
+
+  /* Compact Icons Card Style */
+  [data-card-style="icons"] .cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 12px;
+  }
+
+  [data-density="compact"][data-card-style="icons"] .cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 8px;
+  }
+
+  [data-density="spacious"][data-card-style="icons"] .cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 16px;
+  }
+
+  [data-card-style="icons"] .card {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    padding: 14px 10px 12px;
+    gap: 8px;
+  }
+
+  [data-density="compact"][data-card-style="icons"] .card {
+    padding: 10px 8px 9px;
+    gap: 6px;
+  }
+
+  [data-density="spacious"][data-card-style="icons"] .card {
+    padding: 18px 12px 15px;
+    gap: 10px;
+  }
+
+  [data-card-style="icons"] .card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 1.15rem;
+  }
+
+  [data-density="compact"][data-card-style="icons"] .card-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 0.96rem;
+  }
+
+  [data-card-style="icons"] .card-icon img {
+    width: 26px;
+    height: 26px;
+  }
+
+  [data-card-style="icons"] .card-body {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
+  [data-card-style="icons"] .card-title-row {
+    justify-content: center;
+  }
+
+  [data-card-style="icons"] .card-title {
+    font-size: 0.82rem;
+  }
+
+  [data-card-style="icons"] .card-sub {
+    display: none;
+  }
+
+  [data-card-style="icons"] .card-actions {
+    top: 5px;
+    right: 5px;
+    padding: 1px;
+    gap: 2px;
+  }
+
+  [data-card-style="icons"] .card-actions .icon-btn {
+    padding: 3px 4px;
+    font-size: 0.72rem;
   }
 
   .card-actions {

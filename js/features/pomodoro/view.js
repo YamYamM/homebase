@@ -94,7 +94,7 @@
 
   function applySoundControlState() {
     const disabled = !els.soundEnabled.checked;
-    [els.focusSound, els.breakSound, els.volume, byId('btnTestFocusSound'), byId('btnTestBreakSound')].forEach(el => {
+    [els.focusSound, els.breakSound, els.volume, els.testFocus, els.testBreak].forEach(el => {
       if (el) el.disabled = disabled;
     });
   }
@@ -105,7 +105,7 @@
     els.focusSound.value = s.pomoFocusSound || 'triad';
     els.breakSound.value = s.pomoBreakSound || 'double-bell';
     els.volume.value = Number.isFinite(Number(s.pomoVolume)) ? clamp(Number(s.pomoVolume), 0, 100) : 65;
-    byId('pomoVolumeValue').textContent = `${els.volume.value}%`;
+    if (els.volumeValue) els.volumeValue.textContent = `${els.volume.value}%`;
     applySoundControlState();
   }
 
@@ -197,36 +197,44 @@
     renderControlState();
   }
 
-  function init() {
-    const root = byId('pomodoroStandalone');
-    if (!root) return;
+  function mountView(root) {
+    if (!root) return () => {};
     ctrl = HB.pomodoro.controller;
     engine = ctrl.ensureEngine();
 
     root.innerHTML = TEMPLATE;
     Object.assign(els, {
       root,
-      display: byId('pomoDisplay'), modeLabel: byId('pomoModeLabel'),
-      progressFill: byId('pomoProgressFill'),
-      cycle: byId('pomoCycleNote'), cycleDots: byId('pomoCycleDots'),
-      toggle: byId('pomoToggle'),
-      status: byId('pomoStatus'),
-      task: byId('pomoTaskSelect'), taskHint: byId('pomoTaskHint'),
-      focus: byId('pomoFocus'), break: byId('pomoBreak'), longBreak: byId('pomoLongBreak'), longEvery: byId('pomoLongEvery'),
-      autoStart: byId('pomoAutoStart'), soundEnabled: byId('pomoSoundEnabled'),
-      focusSound: byId('pomoFocusSound'), breakSound: byId('pomoBreakSound'), volume: byId('pomoVolume')
+      display: root.querySelector('#pomoDisplay'),
+      modeLabel: root.querySelector('#pomoModeLabel'),
+      progressFill: root.querySelector('#pomoProgressFill'),
+      cycle: root.querySelector('#pomoCycleNote'),
+      cycleDots: root.querySelector('#pomoCycleDots'),
+      toggle: root.querySelector('#pomoToggle'),
+      status: root.querySelector('#pomoStatus'),
+      task: root.querySelector('#pomoTaskSelect'),
+      taskHint: root.querySelector('#pomoTaskHint'),
+      focus: root.querySelector('#pomoFocus'),
+      break: root.querySelector('#pomoBreak'),
+      longBreak: root.querySelector('#pomoLongBreak'),
+      longEvery: root.querySelector('#pomoLongEvery'),
+      autoStart: root.querySelector('#pomoAutoStart'),
+      soundEnabled: root.querySelector('#pomoSoundEnabled'),
+      focusSound: root.querySelector('#pomoFocusSound'),
+      breakSound: root.querySelector('#pomoBreakSound'),
+      volume: root.querySelector('#pomoVolume'),
+      volumeValue: root.querySelector('#pomoVolumeValue'),
+      testFocus: root.querySelector('#btnTestFocusSound'),
+      testBreak: root.querySelector('#btnTestBreakSound')
     });
 
-    engine.on('change', render);
-    HB.events.on('pomo:status', msg => { els.status.textContent = msg; });
-    HB.events.on('pomo:taskSelected', idStr => { renderTaskOptions(); els.task.value = idStr; renderControlState(); });
-    HB.events.on('sidebar:collapsed', collapsed => {
-      if (collapsed) root.setAttribute('aria-label', 'Pomodoro (expand sidebar)');
-      else root.removeAttribute('aria-label');
-    });
+    const unsubEngine = engine.on('change', render);
+    const unsubStatus = HB.events.on('pomo:status', msg => { if (els.status) els.status.textContent = msg; });
+    const unsubTask = HB.events.on('pomo:taskSelected', idStr => { renderTaskOptions(); els.task.value = idStr; renderControlState(); });
 
     els.toggle.onclick = () => (engine.running ? ctrl.pause() : ctrl.start());
-    byId('pomoReset').onclick = () => ctrl.reset();
+    const resetBtn = root.querySelector('#pomoReset');
+    if (resetBtn) resetBtn.onclick = () => ctrl.reset();
 
     const saveTimer = () => {
       ctrl.updateTimerSettings({
@@ -257,19 +265,22 @@
     };
     [els.soundEnabled, els.focusSound, els.breakSound].forEach(el => el.addEventListener('change', saveSound));
     els.volume.addEventListener('input', () => {
-      byId('pomoVolumeValue').textContent = `${els.volume.value}%`;
+      const volOut = root.querySelector('#pomoVolumeValue');
+      if (volOut) volOut.textContent = `${els.volume.value}%`;
       saveSound();
     });
-    byId('btnTestFocusSound').onclick = () => ctrl.playAlarm('focus', true);
-    byId('btnTestBreakSound').onclick = () => ctrl.playAlarm('break', true);
+    const testFocus = root.querySelector('#btnTestFocusSound');
+    const testBreak = root.querySelector('#btnTestBreakSound');
+    if (testFocus) testFocus.onclick = () => ctrl.playAlarm('focus', true);
+    if (testBreak) testBreak.onclick = () => ctrl.playAlarm('break', true);
 
-    HB.store.on('todos', renderTaskOptions);
-    HB.events.on('store:replaced', () => {
+    const unsubTodos = HB.store.on('todos', renderTaskOptions);
+    const unsubReplaced = HB.events.on('store:replaced', () => {
       restoreTimerInputs();
       restoreSoundInputs();
       ctrl.restoreFromStore();
       renderTaskOptions();
-      els.status.textContent = '';
+      if (els.status) els.status.textContent = '';
       render();
     });
 
@@ -277,7 +288,22 @@
     restoreSoundInputs();
     renderTaskOptions();
     render();
+
+    return () => {
+      if (unsubEngine) unsubEngine();
+      if (unsubStatus) unsubStatus();
+      if (unsubTask) unsubTask();
+      if (unsubTodos) unsubTodos();
+      if (unsubReplaced) unsubReplaced();
+    };
   }
 
+  function init() {
+    const root = byId('pomodoroStandalone');
+    if (root) mountView(root);
+  }
+
+  HB.pomodoro = HB.pomodoro || {};
+  HB.pomodoro.mountView = mountView;
   HB.app.register('pomodoro', init);
 })();

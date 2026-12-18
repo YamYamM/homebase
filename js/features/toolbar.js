@@ -6,21 +6,20 @@
 
   /* ---- Appearance: reflect saved preferences into the page and the controls ---- */
   function applyAppearance() {
-    const { theme, pattern, density, groupByCategory, openNewTab } = state().settings;
+    const { theme, density, cardStyle, groupByCategory, openNewTab } = state().settings;
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-density', density);
-    document.documentElement.setAttribute('data-pattern', pattern);
-    document.body.setAttribute('data-pattern', pattern);
-    HB.storage.saveAppearanceCache({ theme, pattern, density });
+    document.documentElement.setAttribute('data-card-style', cardStyle);
+    HB.storage.saveAppearanceCache({ theme, density, cardStyle });
 
     const selTheme = byId('selTheme');
-    const selPattern = byId('selPattern');
     const selDensity = byId('selDensity');
+    const selCardStyle = byId('selCardStyle');
     const btnGroup = byId('btnToggleGroup');
     const btnTarget = byId('btnToggleTarget');
     if (selTheme) selTheme.value = theme;
-    if (selPattern) selPattern.value = pattern;
     if (selDensity) selDensity.value = density;
+    if (selCardStyle) selCardStyle.value = cardStyle;
     if (btnGroup) {
       btnGroup.setAttribute('aria-pressed', String(!!groupByCategory));
       btnGroup.title = groupByCategory ? 'Grouped by category (click to flatten)' : 'Group shortcuts by category';
@@ -48,20 +47,10 @@
     const popover = byId('customizePopover');
     const btn = byId('btnCustomize');
     if (!popover || !btn || !popover.classList.contains('open')) return;
-    const sidebar = byId('appSidebar');
     const btnRect = btn.getBoundingClientRect();
     const popRect = popover.getBoundingClientRect();
-    const isNarrow = window.innerWidth <= 760;
-    let left;
-    let top;
-    if (isNarrow || !sidebar) {
-      left = Math.max(12, Math.min(btnRect.left, window.innerWidth - popRect.width - 12));
-      top = Math.max(12, btnRect.top - popRect.height - 8);
-    } else {
-      const sideRect = sidebar.getBoundingClientRect();
-      left = Math.max(12, Math.min(sideRect.right + 10, window.innerWidth - popRect.width - 12));
-      top = Math.max(12, Math.min(btnRect.bottom - popRect.height, window.innerHeight - popRect.height - 12));
-    }
+    const left = Math.max(12, Math.min(btnRect.right - popRect.width, window.innerWidth - popRect.width - 12));
+    const top = Math.max(12, Math.min(btnRect.bottom + 8, window.innerHeight - popRect.height - 12));
     popover.style.left = `${left}px`;
     popover.style.top = `${top}px`;
   }
@@ -197,6 +186,9 @@
 
   function init() {
     const btnAdd = byId('btnAddShortcut');
+    const btnAddWidget = byId('btnAddWidget');
+    const btnAutoPack = byId('btnAutoPack');
+    const btnApplyAll = byId('btnApplyAppearanceAll');
     const btnReset = byId('btnResetLayout');
     const btnRefresh = byId('btnRefreshIcons');
     const btnCmd = byId('btnCommandPalette');
@@ -205,6 +197,14 @@
     const btnTarget = byId('btnToggleTarget');
 
     if (btnAdd) btnAdd.onclick = () => HB.shortcutModal.open();
+    if (btnAddWidget) btnAddWidget.onclick = () => HB.widgetPicker?.open();
+    if (btnAutoPack) btnAutoPack.onclick = () => HB.boardCanvas?.autoPack?.();
+    if (btnApplyAll) {
+      btnApplyAll.onclick = () => {
+        HB.store.applyAppearanceToAllBoards();
+        toast('Applied appearance to all boards');
+      };
+    }
     if (btnReset) btnReset.onclick = resetLayout;
     if (btnRefresh) btnRefresh.onclick = refreshIcons;
     if (btnCmd) btnCmd.onclick = () => HB.commandPalette?.open();
@@ -218,13 +218,13 @@
     }
 
     document.addEventListener('click', e => {
-      if (isCustomizeOpen() && !e.target.closest('#customizeWrap')) closeCustomize();
+      if (isCustomizeOpen() && !e.target.closest('#customizeWrap, #customizePopover')) closeCustomize();
     });
     window.addEventListener('resize', positionCustomizePopover);
 
     bindSelect('selTheme', 'theme');
-    bindSelect('selPattern', 'pattern');
     bindSelect('selDensity', 'density');
+    bindSelect('selCardStyle', 'cardStyle');
     bindAlarmSettings();
 
     applyAppearance(); // before icons load, so there is no theme flash

@@ -84,11 +84,8 @@
   }
 
   function mountTools() {
-    const nav = byId('toolNav');
-    HB.tools.groups().forEach(group => {
-      const panelTools = HB.tools.inGroup(group.id).filter(t => t.surface !== 'tab');
-      if (panelTools.length) nav.appendChild(buildGroup(group, panelTools));
-    });
+    // Developer tools and utilities now live as board widgets (js/widgets/toolsBridge.js).
+    // Keep toolPanelBackdrop and openTool() active for Command Palette (Cmd/Ctrl+K) and widget Expand.
   }
 
   /* ---------------- Tool panel ---------------- */
