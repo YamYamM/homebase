@@ -139,7 +139,7 @@
       const target = (s.widgets || []).find(it => it.id === widgetId);
       if (!target) return;
       const cols = HB.constants.WIDGET_GRID_COLS || 12;
-      const clamped = HB.widgets.clampSize(target.type, w, h, cols);
+      const clamped = HB.widgets.clampSize(target, w, h, cols);
       target.w = clamped.w;
       target.h = clamped.h;
       target.x = clamp(target.x, 0, Math.max(0, cols - target.w));
@@ -182,7 +182,7 @@
       const dCols = Math.round(dx / (m.colWidth + m.gap));
       const dRows = Math.round(dy / (m.rowHeight + m.gap));
       const maxAvailableW = Math.max(1, m.cols - r.widget.x);
-      const next = HB.widgets.clampSize(r.widget.type, r.origW + dCols, r.origH + dRows, m.cols);
+      const next = HB.widgets.clampSize(r.widget, r.origW + dCols, r.origH + dRows, m.cols);
       r.nextW = Math.min(next.w, maxAvailableW);
       r.nextH = next.h;
       r.tile.style.gridColumn = `${r.widget.x + 1} / span ${r.nextW}`;
@@ -379,7 +379,7 @@
       controls.appendChild(presetsWrap);
     }
 
-    if (typeof def.renderConfig === 'function') {
+    if (typeof def.renderConfig === 'function' || def.resizable !== false) {
       controls.appendChild(
         h('button', {
           type: 'button',
@@ -415,7 +415,8 @@
     const def = HB.widgets.get(widget.type);
     if (!def) return null;
 
-    const clamped = HB.widgets.clampSize(widget.type, widget.w, widget.h, cols);
+    const bounds = HB.widgets.getSizeBounds(widget, cols);
+    const clamped = HB.widgets.clampSize(widget, widget.w, widget.h, cols);
     const tileW = Math.min(clamped.w, cols);
     const tileX = clamp(widget.x, 0, Math.max(0, cols - tileW));
 
@@ -471,7 +472,7 @@
     if (def.resizable !== false) {
       const resizeHandle = h('div', {
         class: 'widget-resize-handle',
-        title: `Drag to resize (${def.minSize.w}×${def.minSize.h} – ${def.maxSize.w}×${def.maxSize.h})`,
+        title: `Drag to resize (${bounds.minW}×${bounds.minH} – ${bounds.maxW}×${bounds.maxH})`,
         'aria-hidden': 'true'
       });
       resizeHandle.addEventListener('pointerdown', e => beginWidgetResize(e, tile, widget, canvas));
@@ -546,7 +547,7 @@
       const tile = renderTile(w, canvas, ctx, cols);
       if (tile) {
         canvas.appendChild(tile);
-        const clamped = HB.widgets.clampSize(w.type, w.w, w.h, cols);
+        const clamped = HB.widgets.clampSize(w, w.w, w.h, cols);
         const tileW = Math.min(clamped.w, cols);
         const tileX = clamp(w.x, 0, Math.max(0, cols - tileW));
         occupied.push({ x: tileX, y: w.y, w: tileW, h: clamped.h });

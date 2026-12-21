@@ -30,15 +30,49 @@
     return order.map(type => registry.get(type)).filter(Boolean);
   }
 
-  function clampSize(type, w, h, cols = HB.constants.WIDGET_GRID_COLS || 12) {
+  const MAX_WIDGET_HEIGHT = 12;
+
+  function getSizeBounds(typeOrWidget, cols = HB.constants.WIDGET_GRID_COLS || 12) {
+    const isObj = typeOrWidget && typeof typeOrWidget === 'object';
+    const type = isObj ? typeOrWidget.type : typeOrWidget;
+    const custom = isObj && typeOrWidget.config && typeof typeOrWidget.config.sizeBounds === 'object'
+      ? typeOrWidget.config.sizeBounds
+      : null;
     const def = get(type);
-    const minW = def ? Math.min(def.minSize.w, cols) : 1;
-    const maxW = def ? Math.min(def.maxSize.w, cols) : cols;
-    const minH = def ? def.minSize.h : 1;
-    const maxH = def ? def.maxSize.h : 10;
+
+    const defMinW = def ? Math.min(def.minSize.w, cols) : 1;
+    const defMaxW = def ? Math.min(def.maxSize.w, cols) : cols;
+    const defMinH = def ? Math.min(def.minSize.h, MAX_WIDGET_HEIGHT) : 1;
+    const defMaxH = def ? Math.min(def.maxSize.h, MAX_WIDGET_HEIGHT) : 10;
+
+    let minW = custom && Number.isFinite(Number(custom.minW)) ? clamp(Math.round(Number(custom.minW)), 1, cols) : defMinW;
+    let maxW = custom && Number.isFinite(Number(custom.maxW)) ? clamp(Math.round(Number(custom.maxW)), 1, cols) : defMaxW;
+    let minH = custom && Number.isFinite(Number(custom.minH)) ? clamp(Math.round(Number(custom.minH)), 1, MAX_WIDGET_HEIGHT) : defMinH;
+    let maxH = custom && Number.isFinite(Number(custom.maxH)) ? clamp(Math.round(Number(custom.maxH)), 1, MAX_WIDGET_HEIGHT) : defMaxH;
+
+    if (minW > maxW) maxW = minW;
+    if (minH > maxH) maxH = minH;
+
     return {
-      w: clamp(Math.round(Number(w) || (def ? def.defaultSize.w : 4)), minW, maxW),
-      h: clamp(Math.round(Number(h) || (def ? def.defaultSize.h : 3)), minH, maxH)
+      minW,
+      minH,
+      maxW,
+      maxH,
+      defaultMinW: defMinW,
+      defaultMinH: defMinH,
+      defaultMaxW: defMaxW,
+      defaultMaxH: defMaxH,
+      isCustom: !!custom
+    };
+  }
+
+  function clampSize(typeOrWidget, w, h, cols = HB.constants.WIDGET_GRID_COLS || 12) {
+    const type = typeOrWidget && typeof typeOrWidget === 'object' ? typeOrWidget.type : typeOrWidget;
+    const def = get(type);
+    const bounds = getSizeBounds(typeOrWidget, cols);
+    return {
+      w: clamp(Math.round(Number(w) || (def ? def.defaultSize.w : 4)), bounds.minW, bounds.maxW),
+      h: clamp(Math.round(Number(h) || (def ? def.defaultSize.h : 3)), bounds.minH, bounds.maxH)
     };
   }
 
@@ -110,7 +144,7 @@
     const placed = [];
     const byId = new Map();
     sorted.forEach(item => {
-      const clamped = clampSize(item.type, item.w, item.h, cols);
+      const clamped = clampSize(item, item.w, item.h, cols);
       const pos = findNextFreeSpot(placed, clamped.w, clamped.h, cols);
       const next = { ...item, x: pos.x, y: pos.y, w: clamped.w, h: clamped.h };
       placed.push(next);
@@ -140,6 +174,7 @@
     register,
     get,
     list,
+    getSizeBounds,
     clampSize,
     rectsOverlap,
     findNextFreeSpot,

@@ -116,20 +116,122 @@
     const widget = (state().widgets || []).find(w => w.id === widgetId);
     if (!widget) return;
     const def = HB.widgets.get(widget.type);
-    if (!def || typeof def.renderConfig !== 'function') return;
+    const hasCustomConfig = def && typeof def.renderConfig === 'function';
+    const isResizable = def && def.resizable !== false;
+    if (!def || (!hasCustomConfig && !isResizable)) return;
 
     const titleEl = byId('widgetConfigTitle');
     const bodyEl = byId('widgetConfigBody');
     if (titleEl) titleEl.textContent = `${def.title} Settings`;
     clear(bodyEl);
 
-    pendingConfigCommit = def.renderConfig(bodyEl, widget, nextConfig => {
+    let customPatch = null;
+    const customCommit = hasCustomConfig
+      ? def.renderConfig(bodyEl, widget, nextConfig => {
+          customPatch = nextConfig;
+        })
+      : null;
+
+    let readBounds = null;
+    if (isResizable) {
+      const cols = HB.constants.WIDGET_GRID_COLS || 12;
+      const maxHLimit = 12;
+      const bounds = HB.widgets.getSizeBounds(widget, cols);
+
+      const makeNumInput = (val, max, label) => h('input', {
+        type: 'number',
+        class: 'form-control widget-bounds-input',
+        min: 1,
+        max,
+        step: 1,
+        value: String(val),
+        'aria-label': label
+      });
+
+      const minWIn = makeNumInput(bounds.minW, cols, 'Minimum width in columns');
+      const maxWIn = makeNumInput(bounds.maxW, cols, 'Maximum width in columns');
+      const minHIn = makeNumInput(bounds.minH, maxHLimit, 'Minimum height in rows');
+      const maxHIn = makeNumInput(bounds.maxH, maxHLimit, 'Maximum height in rows');
+
+      const resetBoundsBtn = h('button', {
+        type: 'button',
+        class: 'btn btn-sm',
+        text: 'Reset defaults',
+        title: `Reset to ${bounds.defaultMinW}×${bounds.defaultMinH} – ${bounds.defaultMaxW}×${bounds.defaultMaxH}`,
+        onclick: () => {
+          minWIn.value = String(bounds.defaultMinW);
+          maxWIn.value = String(bounds.defaultMaxW);
+          minHIn.value = String(bounds.defaultMinH);
+          maxHIn.value = String(bounds.defaultMaxH);
+        }
+      });
+
+      const section = h('div', { class: `widget-bounds-section${hasCustomConfig ? ' has-divider' : ''}` },
+        h('div', { class: 'widget-bounds-head' },
+          h('span', { class: 'widget-bounds-title', text: 'Size Limits (Grid Units)' }),
+          resetBoundsBtn
+        ),
+        h('div', { class: 'widget-bounds-grid' },
+          h('label', { class: 'widget-bounds-field' }, h('span', { text: 'Min Width' }), minWIn),
+          h('label', { class: 'widget-bounds-field' }, h('span', { text: 'Max Width' }), maxWIn),
+          h('label', { class: 'widget-bounds-field' }, h('span', { text: 'Min Height' }), minHIn),
+          h('label', { class: 'widget-bounds-field' }, h('span', { text: 'Max Height' }), maxHIn)
+        ),
+        h('p', {
+          class: 'status-text',
+          text: `Current: ${widget.w}×${widget.h} · Default: ${bounds.defaultMinW}×${bounds.defaultMinH} – ${bounds.defaultMaxW}×${bounds.defaultMaxH} (max ${cols}×${maxHLimit})`
+        })
+      );
+      bodyEl.appendChild(section);
+
+      readBounds = () => {
+        const clampNum = (raw, lo, hi, fallback) => {
+          const n = Math.round(Number(raw));
+          if (!Number.isFinite(n)) return fallback;
+          return Math.min(hi, Math.max(lo, n));
+        };
+        const minW = clampNum(minWIn.value, 1, cols, bounds.defaultMinW);
+        const maxW = Math.max(minW, clampNum(maxWIn.value, 1, cols, bounds.defaultMaxW));
+        const minH = clampNum(minHIn.value, 1, maxHLimit, bounds.defaultMinH);
+        const maxH = Math.max(minH, clampNum(maxHIn.value, 1, maxHLimit, bounds.defaultMaxH));
+        const isDefault = (
+          minW === bounds.defaultMinW &&
+          maxW === bounds.defaultMaxW &&
+          minH === bounds.defaultMinH &&
+          maxH === bounds.defaultMaxH
+        );
+        return isDefault ? null : { minW, minH, maxW, maxH };
+      };
+    }
+
+    pendingConfigCommit = () => {
+      if (typeof customCommit === 'function') customCommit();
+      const nextBounds = readBounds ? readBounds() : undefined;
+
       HB.store.update(s => {
         const target = (s.widgets || []).find(w => w.id === widgetId);
-        if (target) target.config = { ...(target.config || {}), ...nextConfig };
+        if (!target) return;
+        const nextCfg = { ...(target.config || {}), ...(customPatch || {}) };
+        if (readBounds) {
+          if (nextBounds) nextCfg.sizeBounds = nextBounds;
+          else delete nextCfg.sizeBounds;
+        }
+        target.config = nextCfg;
+
+        if (readBounds) {
+          const cols = HB.constants.WIDGET_GRID_COLS || 12;
+          const clamped = HB.widgets.clampSize(target, target.w, target.h, cols);
+          const changed = clamped.w !== target.w || clamped.h !== target.h;
+          target.w = clamped.w;
+          target.h = clamped.h;
+          target.x = HB.dom.clamp(target.x, 0, Math.max(0, cols - target.w));
+          if (changed) {
+            s.widgets = HB.widgets.resolveCollisions(s.widgets, target.id, cols);
+          }
+        }
       }, ['widgets']);
       toast(`${def.title} updated`);
-    });
+    };
 
     HB.dom.modal.open(CONFIG_ID);
   }
