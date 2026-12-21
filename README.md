@@ -2,6 +2,8 @@
 
 An offline-first personal homepage, speed-dial launcher, and developer workspace that runs directly from disk (`file://`) with zero build steps or external dependencies.
 
+![homebase desktop preview](assets/homebase-preview.png)
+
 ## Features
 
 ### Speed-Dial & Organization
