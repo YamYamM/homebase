@@ -39,7 +39,13 @@
     HB.store.update(s => { s.settings[key] = !s.settings[key]; }, ['prefs']);
   }
 
-  const toggleGroup = () => togglePref('groupByCategory');
+  const toggleGroup = () => {
+    if (HB.boardCanvas?.setGroupMode) {
+      HB.boardCanvas.setGroupMode(!state().settings.groupByCategory);
+    } else {
+      togglePref('groupByCategory');
+    }
+  };
   const toggleTarget = () => togglePref('openNewTab');
 
   /* ---- Customize popover ---- */
@@ -81,9 +87,11 @@
       ]
     });
     if (!ok) return;
+    HB.boardCanvas?.prepareFlip?.();
     HB.store.update(s => {
       s.shortcuts.forEach(sc => { delete sc.position; delete sc.slot; });
       s.shortcuts.sort((a, b) => a.title.localeCompare(b.title));
+      HB.widgets?.ensureStickySlots?.(s);
     }, ['shortcuts']);
     toast('Shortcuts sorted A–Z');
   }

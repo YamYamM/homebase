@@ -171,7 +171,7 @@
   /* Grid drag-and-drop: drag anywhere on a card, snap to grid slots (including empty rows), and drop across categories. */
   .cards-grid { position:relative; }
   .cards-grid .card { touch-action:pan-y; margin:0; }
-  .card.drag-floating { position:fixed; z-index:var(--z-modal); margin:0; pointer-events:none; box-shadow:0 18px 40px rgba(0,0,0,.38); transform:scale(1.02); opacity:.94; transition:none; cursor:grabbing; }
+  .card.drag-floating { position:fixed; z-index:var(--z-modal); margin:0; pointer-events:none; box-shadow:0 18px 40px rgba(0,0,0,.38); transform:scale(1.02); opacity:.96; transition:none !important; will-change:transform; cursor:grabbing; }
   .card-placeholder { border:2px dashed var(--accent); border-radius:var(--radius); background:color-mix(in srgb,var(--accent) 10%,transparent); min-height:82px; pointer-events:none; }
   .section-group.drag-over > .section-header { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--bg-elev)); }
   .section-header-left { display:flex; align-items:center; gap:8px; min-width:0; }

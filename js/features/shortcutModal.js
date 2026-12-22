@@ -185,12 +185,15 @@
     };
 
     const savedId = id || HB.dom.uid('sc');
+    if (!id) HB.boardCanvas?.prepareFlip?.({ addedId: `sc-${savedId}` });
     HB.store.update(s => {
       const index = s.shortcuts.findIndex(sc => sc.id === id);
       if (id && index > -1) {
         s.shortcuts[index] = { ...s.shortcuts[index], ...values };
       } else {
-        s.shortcuts.push({ id: savedId, ...values });
+        const created = { id: savedId, ...values };
+        HB.widgets?.assignShortcutSlot?.(s, created);
+        s.shortcuts.push(created);
       }
     }, ['shortcuts']);
 

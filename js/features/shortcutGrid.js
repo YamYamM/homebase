@@ -358,21 +358,26 @@
             config: { shortcutId: sc.id },
             w,
             h: 1,
-            existing: state().widgets || []
+            existing: []
           });
           if (created) {
+            const visibleRange = HB.boardCanvas?.getVisibleRowRange?.(1) || { firstRow: 0, lastRow: 4 };
+            HB.boardCanvas?.prepareFlip?.({ addedId: created.id });
             HB.store.update(s => {
-              if (!Array.isArray(s.widgets)) s.widgets = [];
-              s.widgets.push(created);
-            }, ['widgets']);
+              HB.widgets.placeWidgetVisibly(s, created, visibleRange, { excludeShortcutId: sc.id });
+            }, ['widgets', 'shortcuts']);
             HB.dom.toast(`Placed "${sc.title}" on canvas`);
           }
         }
       }),
       item('⧉ Duplicate', () => {
         const dupId = HB.dom.uid('sc');
+        HB.boardCanvas?.prepareFlip?.({ addedId: `sc-${dupId}` });
         HB.store.update(s => {
-          s.shortcuts.push({ ...sc, id: dupId, title: `${sc.title} (Copy)`, pinned: false, slot: undefined });
+          const dup = { ...sc, id: dupId, title: `${sc.title} (Copy)`, pinned: false };
+          delete dup.slot;
+          HB.widgets?.assignShortcutSlot?.(s, dup);
+          s.shortcuts.push(dup);
         }, ['shortcuts']);
         if (sc.iconData) HB.store.saveIcon(dupId, sc.iconData);
         HB.dom.toast('Shortcut duplicated');
@@ -553,6 +558,8 @@
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
+      initialLeft: rect.left,
+      initialTop: rect.top,
       offsetX: event.clientX - rect.left,
       offsetY: event.clientY - rect.top,
       width: rect.width,
@@ -581,8 +588,9 @@
     drag.card.classList.add('drag-floating');
     drag.card.style.width = `${drag.width}px`;
     drag.card.style.height = `${drag.height}px`;
-    drag.card.style.left = `${clientX - drag.offsetX}px`;
-    drag.card.style.top = `${clientY - drag.offsetY}px`;
+    drag.card.style.left = `${drag.initialLeft}px`;
+    drag.card.style.top = `${drag.initialTop}px`;
+    drag.card.style.transform = `translate3d(${clientX - drag.startX}px, ${clientY - drag.startY}px, 0) scale(1.02)`;
     document.body.appendChild(drag.card);
     document.body.classList.add('is-card-dragging');
   }
@@ -620,8 +628,7 @@
       startFloatingDrag(event.clientX, event.clientY);
     }
 
-    drag.card.style.left = `${event.clientX - drag.offsetX}px`;
-    drag.card.style.top = `${event.clientY - drag.offsetY}px`;
+    drag.card.style.transform = `translate3d(${event.clientX - drag.startX}px, ${event.clientY - drag.startY}px, 0) scale(1.02)`;
 
     clearSectionHighlights();
     const targetSection = findDropSection(event.clientX, event.clientY);
@@ -776,8 +783,13 @@
       }
     });
 
-    ['shortcuts', 'categories', 'widgets', 'filter', 'prefs', 'tab'].forEach(topic => HB.store.on(topic, () => render()));
-    HB.store.on('appearance', () => { if (renderedTab === 'board') render(); });
+    const RENDER_TOPICS = new Set(['shortcuts', 'categories', 'widgets', 'filter', 'prefs', 'tab']);
+    HB.events.on('store:changed', topics => {
+      if (!Array.isArray(topics)) return;
+      if (topics.some(t => RENDER_TOPICS.has(t)) || (renderedTab === 'board' && topics.includes('appearance'))) {
+        render();
+      }
+    });
     HB.events.on('search:changed', () => { if (renderedTab === 'board') render(); });
     HB.events.on('sidebar:collapsed', () => {
       if (!drag && !groupDragger.isActive() && renderedTab === 'board') layoutAll();

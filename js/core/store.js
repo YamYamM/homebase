@@ -83,6 +83,7 @@
       },
       widgets: [],
       collapsedSections: {},
+      layoutSnapshots: { ungrouped: null, grouped: null },
       profiles: [
         {
           id: 'prof-default',
@@ -93,7 +94,8 @@
           categories: [],
           shortcuts: [],
           widgets: [],
-          collapsedSections: {}
+          collapsedSections: {},
+          layoutSnapshots: { ungrouped: null, grouped: null }
         }
       ]
     };
@@ -159,6 +161,21 @@
         if (state.settings && state.settings.theme) state.settings.theme = remap(state.settings.theme);
         if (Array.isArray(state.profiles)) {
           state.profiles.forEach(p => { if (p.theme) p.theme = remap(p.theme); });
+        }
+      }
+    },
+    {
+      version: 15,
+      run(state) {
+        if (!state.layoutSnapshots || typeof state.layoutSnapshots !== 'object') {
+          state.layoutSnapshots = { ungrouped: null, grouped: null };
+        }
+        if (Array.isArray(state.profiles)) {
+          state.profiles.forEach(p => {
+            if (!p.layoutSnapshots || typeof p.layoutSnapshots !== 'object') {
+              p.layoutSnapshots = { ungrouped: null, grouped: null };
+            }
+          });
         }
       }
     }
@@ -322,6 +339,44 @@
     };
   }
 
+  function normalizeLayoutEntry(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const maxCols = HB.constants.WIDGET_GRID_COLS || 12;
+    const widgets = {};
+    if (raw.widgets && typeof raw.widgets === 'object' && !Array.isArray(raw.widgets)) {
+      Object.entries(raw.widgets).forEach(([id, rect]) => {
+        if (!id || !rect || typeof rect !== 'object') return;
+        const w = Number.isInteger(rect.w) && rect.w >= 1 ? Math.min(rect.w, maxCols) : null;
+        const h = Number.isInteger(rect.h) && rect.h >= 1 ? Math.min(rect.h, 12) : null;
+        const x = Number.isInteger(rect.x) && rect.x >= 0 ? Math.min(rect.x, Math.max(0, maxCols - (w || 1))) : null;
+        const y = Number.isInteger(rect.y) && rect.y >= 0 ? rect.y : null;
+        if (x !== null && y !== null && w !== null && h !== null) {
+          widgets[id] = { x, y, w, h };
+        }
+      });
+    }
+    const shortcuts = {};
+    if (raw.shortcuts && typeof raw.shortcuts === 'object' && !Array.isArray(raw.shortcuts)) {
+      Object.entries(raw.shortcuts).forEach(([id, slot]) => {
+        if (!id || !slot || typeof slot !== 'object') return;
+        if (Number.isInteger(slot.col) && slot.col >= 0 && Number.isInteger(slot.row) && slot.row >= 0) {
+          shortcuts[id] = { col: slot.col, row: slot.row };
+        }
+      });
+    }
+    return { widgets, shortcuts };
+  }
+
+  function normalizeLayoutSnapshots(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ungrouped: null, grouped: null };
+    }
+    return {
+      ungrouped: normalizeLayoutEntry(raw.ungrouped),
+      grouped: normalizeLayoutEntry(raw.grouped)
+    };
+  }
+
   function normalizeProfile(prof, fallbackAppearance = {}) {
     const raw = prof && typeof prof === 'object' ? prof : {};
     const categories = Array.isArray(raw.categories) ? raw.categories.map(normalizeCategory) : [];
@@ -355,7 +410,8 @@
       widgets,
       collapsedSections: raw.collapsedSections && typeof raw.collapsedSections === 'object' && !Array.isArray(raw.collapsedSections)
         ? raw.collapsedSections
-        : {}
+        : {},
+      layoutSnapshots: normalizeLayoutSnapshots(raw.layoutSnapshots)
     };
   }
 
@@ -386,6 +442,7 @@
       widgets: Array.isArray(parsed.widgets) ? parsed.widgets : [],
       settings: { ...defaults.settings, ...(parsed.settings || {}) },
       collapsedSections: parsed.collapsedSections || {},
+      layoutSnapshots: normalizeLayoutSnapshots(parsed.layoutSnapshots),
       profiles: Array.isArray(parsed.profiles) && parsed.profiles.length ? parsed.profiles : defaults.profiles
     };
     const savedSchema = Number(parsed.schema) || LEGACY_SCHEMA;
@@ -423,6 +480,7 @@
     if (!state.collapsedSections || typeof state.collapsedSections !== 'object' || Array.isArray(state.collapsedSections)) {
       state.collapsedSections = {};
     }
+    state.layoutSnapshots = normalizeLayoutSnapshots(state.layoutSnapshots);
     delete state.settings.pattern;
     if (!THEMES.includes(state.settings.theme)) state.settings.theme = 'midnight';
     if (!DENSITIES.includes(state.settings.density)) state.settings.density = 'cozy';
@@ -518,6 +576,7 @@
         density: prof.density || 'cozy',
         widgets: Array.isArray(prof.widgets) ? prof.widgets : [],
         collapsedSections: prof.collapsedSections || {},
+        layoutSnapshots: normalizeLayoutSnapshots(prof.layoutSnapshots),
         order: pOrder
       });
       (prof.categories || []).forEach((cat, cOrder) => {
@@ -579,6 +638,7 @@
       density: p.density,
       widgets: Array.isArray(p.widgets) ? p.widgets : [],
       collapsedSections: p.collapsedSections || {},
+      layoutSnapshots: normalizeLayoutSnapshots(p.layoutSnapshots),
       categories: catsByProfile.get(p.id) || [],
       shortcuts: scByProfile.get(p.id) || []
     }));
@@ -590,6 +650,7 @@
       shortcuts: activeProf ? activeProf.shortcuts : [],
       widgets: activeProf ? activeProf.widgets : [],
       collapsedSections: activeProf ? activeProf.collapsedSections : {},
+      layoutSnapshots: activeProf ? normalizeLayoutSnapshots(activeProf.layoutSnapshots) : { ungrouped: null, grouped: null },
       profiles,
       settings: {
         ...scalarSettings,
@@ -670,7 +731,8 @@
             categories: state.categories,
             shortcuts: stripIcons(state.shortcuts),
             widgets: state.widgets || [],
-            collapsedSections: state.collapsedSections
+            collapsedSections: state.collapsedSections,
+            layoutSnapshots: normalizeLayoutSnapshots(state.layoutSnapshots)
           }
         : { ...p, shortcuts: stripIcons(p.shortcuts || []) }
     ));
@@ -764,6 +826,7 @@
       currentProf.shortcuts = state.shortcuts;
       currentProf.widgets = state.widgets || [];
       currentProf.collapsedSections = state.collapsedSections;
+      currentProf.layoutSnapshots = normalizeLayoutSnapshots(state.layoutSnapshots);
       currentProf.theme = state.settings.theme;
       currentProf.cardStyle = state.settings.cardStyle;
       currentProf.density = state.settings.density;
@@ -772,6 +835,7 @@
     state.shortcuts = targetProf.shortcuts || [];
     state.widgets = Array.isArray(targetProf.widgets) ? targetProf.widgets : [];
     state.collapsedSections = targetProf.collapsedSections || {};
+    state.layoutSnapshots = normalizeLayoutSnapshots(targetProf.layoutSnapshots);
     state.settings.theme = THEMES.includes(targetProf.theme) ? targetProf.theme : state.settings.theme;
     state.settings.cardStyle = CARD_STYLES.includes(targetProf.cardStyle) ? targetProf.cardStyle : state.settings.cardStyle;
     state.settings.density = DENSITIES.includes(targetProf.density) ? targetProf.density : state.settings.density;
@@ -916,7 +980,8 @@
         categories: defaults.categories,
         shortcuts: [],
         widgets: [],
-        collapsedSections: {}
+        collapsedSections: {},
+        layoutSnapshots: { ungrouped: null, grouped: null }
       });
       save();
       notify(['profiles']);

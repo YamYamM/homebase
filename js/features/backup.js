@@ -158,8 +158,10 @@
       schema: imported.schema,
       categories: imported.categories,
       shortcuts: imported.shortcuts,
+      widgets: imported.widgets,
       settings: imported.settings,
       collapsedSections: imported.collapsedSections,
+      layoutSnapshots: imported.layoutSnapshots,
       profiles: imported.profiles
     });
   }
@@ -246,6 +248,7 @@
               addedLinks++;
             }
           });
+          HB.widgets?.ensureStickySlots?.(s);
         }, ['categories', 'shortcuts']);
 
         if (!addedLinks) return toast('All bookmarks in this file are already present');

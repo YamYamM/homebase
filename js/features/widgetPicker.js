@@ -38,16 +38,23 @@
       if (nextCat) config.categoryId = nextCat.id;
     }
 
-    const created = HB.widgets.createWidget(type, { config, existing });
+    const created = HB.widgets.createWidget(type, { config, existing: [] });
     if (!created) return;
+
+    const visibleRange = HB.boardCanvas?.getVisibleRowRange?.(created.h) || { firstRow: 0, lastRow: 4 };
+    HB.boardCanvas?.prepareFlip?.({ addedId: created.id });
 
     HB.store.update(s => {
       if (!Array.isArray(s.widgets)) s.widgets = [];
-      s.widgets.push(created);
       if (type === 'category' && !s.settings.groupByCategory) {
-        s.settings.groupByCategory = true;
+        if (HB.boardCanvas?.applyGroupModeTransition) {
+          HB.boardCanvas.applyGroupModeTransition(s, true);
+        } else {
+          s.settings.groupByCategory = true;
+        }
       }
-    }, ['widgets', 'prefs']);
+      HB.widgets.placeWidgetVisibly(s, created, visibleRange);
+    }, ['widgets', 'shortcuts', 'prefs']);
 
     toast(`Added ${def.title} (${created.w}×${created.h})`);
   }
@@ -208,6 +215,7 @@
       if (typeof customCommit === 'function') customCommit();
       const nextBounds = readBounds ? readBounds() : undefined;
 
+      HB.boardCanvas?.prepareFlip?.();
       HB.store.update(s => {
         const target = (s.widgets || []).find(w => w.id === widgetId);
         if (!target) return;
@@ -226,10 +234,10 @@
           target.h = clamped.h;
           target.x = HB.dom.clamp(target.x, 0, Math.max(0, cols - target.w));
           if (changed) {
-            s.widgets = HB.widgets.resolveCollisions(s.widgets, target.id, cols);
+            HB.widgets.resolveBoardState(s, [target.id], cols);
           }
         }
-      }, ['widgets']);
+      }, ['widgets', 'shortcuts']);
       toast(`${def.title} updated`);
     };
 

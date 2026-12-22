@@ -9,7 +9,7 @@
 
   HB.constants = {
     STORAGE_KEY: 'offline_speed_dial_v4',        // legacy localStorage key (auto-migrated to IndexedDB)
-    SCHEMA_VERSION: 14,
+    SCHEMA_VERSION: 15,
     APP_DB_NAME: 'homebase_db',
     APP_DB_VERSION: 2,
     APP_STORES: ['meta', 'profiles', 'categories', 'shortcuts', 'notes', 'todos', 'pomoHistory', 'alarms'],
