@@ -243,7 +243,7 @@
 
   /* ---- Group Mode Layout Snapshot & Restore ---- */
 
-  function seedCategoryWidgetsInState(s, cols = HB.constants.WIDGET_GRID_COLS || 12) {
+  function seedCategoryWidgetsInState(s, cols = HB.constants.WIDGET_GRID_COLS || 12, { anchoredIds = null } = {}) {
     if (!Array.isArray(s.widgets)) s.widgets = [];
     if (s.widgets.some(w => w.type === 'category')) return false;
 
@@ -252,6 +252,10 @@
     );
     if (!catsWithItems.length) return false;
 
+    const hasAnchors = anchoredIds && anchoredIds.size > 0;
+    const placed = hasAnchors ? [...s.widgets] : [];
+    const createdCats = [];
+
     catsWithItems.forEach(cat => {
       const count = (s.shortcuts || []).filter(sc => sc.categoryId === cat.id).length;
       const rows = count > 6 ? 4 : 3;
@@ -259,10 +263,33 @@
         config: { categoryId: cat.id },
         w: 6,
         h: rows,
-        existing: s.widgets
+        existing: placed
       });
-      if (created) s.widgets.push(created);
+      if (created) {
+        placed.push(created);
+        createdCats.push(created);
+      }
     });
+
+    if (!createdCats.length) return false;
+
+    if (hasAnchors) {
+      s.widgets.push(...createdCats);
+    } else {
+      // Place newly created category groups from (0, 0) as if the board were empty,
+      // then pack any pre-existing widgets cleanly into the remaining free spots.
+      const existingOthers = [...s.widgets].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+      existingOthers.forEach(w => {
+        const clamped = HB.widgets.clampSize(w, w.w, w.h, cols);
+        const pos = HB.widgets.findNextFreeSpot(placed, clamped.w, clamped.h, cols);
+        w.x = pos.x;
+        w.y = pos.y;
+        w.w = clamped.w;
+        w.h = clamped.h;
+        placed.push(w);
+      });
+      s.widgets = placed;
+    }
     return true;
   }
 
@@ -338,7 +365,7 @@
           restoredIds.add(w.id);
         });
       }
-      seedCategoryWidgetsInState(s, cols);
+      seedCategoryWidgetsInState(s, cols, { anchoredIds: restoredIds });
       // Keep restored grouped widgets anchored while placing any newly added widgets without overlap.
       if (restoredIds.size) {
         s.widgets = HB.widgets.resolveCanvasLayout(s.widgets, restoredIds, cols);
