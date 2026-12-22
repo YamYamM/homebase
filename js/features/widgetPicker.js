@@ -54,6 +54,7 @@
         }
       }
       HB.widgets.placeWidgetVisibly(s, created, visibleRange);
+      if (s.settings.groupByCategory) HB.boardCanvas?.markGroupedCustomized?.(s);
     }, ['widgets', 'shortcuts', 'prefs']);
 
     toast(`Added ${def.title} (${created.w}×${created.h})`);

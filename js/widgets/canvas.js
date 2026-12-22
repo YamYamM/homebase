@@ -243,7 +243,7 @@
 
   /* ---- Group Mode Layout Snapshot & Restore ---- */
 
-  function seedCategoryWidgetsInState(s, cols = HB.constants.WIDGET_GRID_COLS || 12, { anchoredIds = null } = {}) {
+  function seedCategoryWidgetsInState(s, cols = HB.constants.WIDGET_GRID_COLS || 12) {
     if (!Array.isArray(s.widgets)) s.widgets = [];
     if (s.widgets.some(w => w.type === 'category')) return false;
 
@@ -252,8 +252,7 @@
     );
     if (!catsWithItems.length) return false;
 
-    const hasAnchors = anchoredIds && anchoredIds.size > 0;
-    const placed = hasAnchors ? [...s.widgets] : [];
+    const placed = [];
     const createdCats = [];
 
     catsWithItems.forEach(cat => {
@@ -273,24 +272,32 @@
 
     if (!createdCats.length) return false;
 
-    if (hasAnchors) {
-      s.widgets.push(...createdCats);
-    } else {
-      // Place newly created category groups from (0, 0) as if the board were empty,
-      // then pack any pre-existing widgets cleanly into the remaining free spots.
-      const existingOthers = [...s.widgets].sort((a, b) => (a.y - b.y) || (a.x - b.x));
-      existingOthers.forEach(w => {
-        const clamped = HB.widgets.clampSize(w, w.w, w.h, cols);
-        const pos = HB.widgets.findNextFreeSpot(placed, clamped.w, clamped.h, cols);
-        w.x = pos.x;
-        w.y = pos.y;
-        w.w = clamped.w;
-        w.h = clamped.h;
-        placed.push(w);
-      });
-      s.widgets = placed;
-    }
+    // Always place newly created category groups from (0, 0) as if the board were empty,
+    // then pack any pre-existing widgets cleanly into the remaining free spots.
+    const existingOthers = [...s.widgets].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+    existingOthers.forEach(w => {
+      const clamped = HB.widgets.clampSize(w, w.w, w.h, cols);
+      const pos = HB.widgets.findNextFreeSpot(placed, clamped.w, clamped.h, cols);
+      w.x = pos.x;
+      w.y = pos.y;
+      w.w = clamped.w;
+      w.h = clamped.h;
+      placed.push(w);
+    });
+    s.widgets = placed;
     return true;
+  }
+
+  function markGroupedCustomized(s) {
+    if (!s || !s.settings?.groupByCategory) return;
+    if (!s.layoutSnapshots || typeof s.layoutSnapshots !== 'object') {
+      s.layoutSnapshots = { ungrouped: null, grouped: null };
+    }
+    if (!s.layoutSnapshots.grouped) {
+      s.layoutSnapshots.grouped = { widgets: {}, shortcuts: {}, customized: true };
+    } else {
+      s.layoutSnapshots.grouped.customized = true;
+    }
   }
 
   function seedCategoryWidgetsIfNeeded(groupByCategory) {
@@ -318,12 +325,13 @@
           shortcuts[sc.id] = { col: sc.slot.col, row: sc.slot.row };
         }
       });
-      s.layoutSnapshots.ungrouped = { widgets, shortcuts };
+      s.layoutSnapshots.ungrouped = { widgets, shortcuts, customized: true };
     } else {
+      const customized = Boolean(s.layoutSnapshots.grouped?.customized);
       (s.widgets || []).forEach(w => {
         widgets[w.id] = { x: w.x, y: w.y, w: w.w, h: w.h };
       });
-      s.layoutSnapshots.grouped = { widgets, shortcuts: {} };
+      s.layoutSnapshots.grouped = { widgets, shortcuts: {}, customized };
     }
   }
 
@@ -352,8 +360,10 @@
     // 3. Restore saved snapshot for the mode we are entering.
     if (targetGrouped) {
       const snap = s.layoutSnapshots.grouped;
+      const hasCustomGrouped = Boolean(snap && snap.customized && snap.widgets);
       const restoredIds = new Set();
-      if (snap && snap.widgets) {
+
+      if (hasCustomGrouped) {
         s.widgets.forEach(w => {
           const saved = snap.widgets[w.id];
           if (!saved) return;
@@ -364,13 +374,20 @@
           w.y = Math.max(0, saved.y);
           restoredIds.add(w.id);
         });
-      }
-      seedCategoryWidgetsInState(s, cols, { anchoredIds: restoredIds });
-      // Keep restored grouped widgets anchored while placing any newly added widgets without overlap.
-      if (restoredIds.size) {
-        s.widgets = HB.widgets.resolveCanvasLayout(s.widgets, restoredIds, cols);
       } else {
-        s.widgets = HB.widgets.resolveCanvasLayout(s.widgets, [], cols);
+        // Fresh or un-customized grouped view: rebuild category groups cleanly from (0, 0).
+        s.widgets = s.widgets.filter(w => w.type !== 'category');
+        s.layoutSnapshots.grouped = null;
+      }
+
+      const seeded = seedCategoryWidgetsInState(s, cols);
+      // Keep restored grouped widgets anchored while placing any newly added widgets without overlap.
+      if (!seeded) {
+        if (restoredIds.size) {
+          s.widgets = HB.widgets.resolveCanvasLayout(s.widgets, restoredIds, cols);
+        } else {
+          s.widgets = HB.widgets.resolveCanvasLayout(s.widgets, [], cols);
+        }
       }
     } else {
       const snap = s.layoutSnapshots.ungrouped;
@@ -468,6 +485,7 @@
     prepareFlip();
     HB.store.update(s => {
       s.widgets = (s.widgets || []).filter(w => w.id !== widget.id);
+      markGroupedCustomized(s);
     }, ['widgets']);
     toast(`Removed ${def ? def.title : 'widget'}`, {
       label: 'Undo',
@@ -478,6 +496,7 @@
           if (s.widgets.some(w => w.id === snapshot.id)) return;
           s.widgets.push(snapshot);
           HB.widgets.resolveBoardState(s, [snapshot.id]);
+          markGroupedCustomized(s);
         }, ['widgets', 'shortcuts']);
       }
     });
@@ -494,6 +513,7 @@
       target.h = clamped.h;
       target.x = clamp(target.x, 0, Math.max(0, cols - target.w));
       HB.widgets.resolveBoardState(s, [target.id], cols);
+      markGroupedCustomized(s);
     }, ['widgets', 'shortcuts']);
   }
 
@@ -884,6 +904,7 @@
           target.w = r.nextW;
           target.h = r.nextH;
           HB.widgets.resolveBoardState(s, [target.id], HB.constants.WIDGET_GRID_COLS || 12);
+          markGroupedCustomized(s);
         }, ['widgets', 'shortcuts']);
       }
       return;
@@ -960,6 +981,8 @@
           const pos = previewMap.get(`sc-${sc.id}`);
           if (pos) sc.slot = { col: pos.x, row: pos.y };
         });
+      } else {
+        markGroupedCustomized(s);
       }
     }, ['widgets', 'shortcuts']);
   }
@@ -1275,6 +1298,7 @@
       if (grouped) {
         seedCategoryWidgetsInState(s, cols);
         s.widgets = HB.widgets.packAll(s.widgets, cols);
+        markGroupedCustomized(s);
       } else {
         const visible = s.widgets.filter(w => w.type !== 'category');
         const hiddenCats = s.widgets.filter(w => w.type === 'category');
@@ -1295,6 +1319,7 @@
     autoPack,
     setGroupMode,
     applyGroupModeTransition,
+    markGroupedCustomized,
     getVisibleRowRange,
     prepareFlip
   };

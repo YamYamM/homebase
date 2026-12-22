@@ -364,7 +364,7 @@
         }
       });
     }
-    return { widgets, shortcuts };
+    return { widgets, shortcuts, customized: Boolean(raw.customized) };
   }
 
   function normalizeLayoutSnapshots(raw) {
