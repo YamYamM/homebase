@@ -237,10 +237,58 @@
   /* =====================================================================
    * 3. Countdowns / Deadlines
    * ===================================================================== */
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function parseCountdownTarget(item) {
+    if (!item || !item.date) return NaN;
+    if (String(item.date).includes('T')) {
+      const d = new Date(item.date);
+      return Number.isFinite(d.getTime()) ? d.getTime() : NaN;
+    }
+    const rawTime = (item.time || '').trim();
+    const validTime = /^\d{2}:\d{2}(:\d{2})?$/.test(rawTime)
+      ? (rawTime.length === 5 ? `${rawTime}:00` : rawTime)
+      : '00:00:00';
+    const d = new Date(`${item.date}T${validTime}`);
+    return Number.isFinite(d.getTime()) ? d.getTime() : NaN;
+  }
+
+  function formatCountdownBadge(targetMs, nowMs, precision) {
+    if (!Number.isFinite(targetMs)) return 'Invalid date';
+    const diffMs = targetMs - nowMs;
+    const isPast = diffMs < 0;
+    const absMs = Math.abs(diffMs);
+    const suffix = isPast ? 'ago' : 'left';
+
+    if (precision === 'minute') {
+      if (absMs < 60000) return isPast ? 'Just now' : '<1m left';
+      const totalMin = isPast ? Math.floor(absMs / 60000) : Math.ceil(absMs / 60000);
+      const days = Math.floor(totalMin / 1440);
+      const hours = Math.floor((totalMin % 1440) / 60);
+      const mins = totalMin % 60;
+      if (days > 0) return `${days}d ${hours}h ${mins}m ${suffix}`;
+      if (hours > 0) return `${hours}h ${mins}m ${suffix}`;
+      return `${mins}m ${suffix}`;
+    }
+
+    if (absMs < 1000) return 'Now!';
+    const totalSec = isPast ? Math.floor(absMs / 1000) : Math.ceil(absMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    if (days > 0) return `${days}d ${pad2(hours)}h ${pad2(mins)}m ${pad2(secs)}s ${suffix}`;
+    if (hours > 0) return `${hours}h ${pad2(mins)}m ${pad2(secs)}s ${suffix}`;
+    if (mins > 0) return `${mins}m ${pad2(secs)}s ${suffix}`;
+    return `${secs}s ${suffix}`;
+  }
+
   HB.widgets.register({
     type: 'countdowns',
     title: 'Countdowns',
-    description: 'Track days and hours remaining until launches, trips, or deadlines.',
+    description: 'Track days, hours, minutes, and seconds remaining until launches, trips, or deadlines.',
     icon: 'tool-time',
     allowMultiple: true,
     defaultSize: { w: 4, h: 2 },
@@ -258,63 +306,106 @@
 
     render(bodyEl, widget) {
       clear(bodyEl);
-      const nameInput = h('input', { type: 'text', class: 'widget-inline-input', placeholder: 'Event name...' });
-      const dateInput = h('input', { type: 'date', class: 'widget-inline-input wg-date-input' });
+      const precision = widget.config?.precision === 'minute' ? 'minute' : 'second';
+      const nameInput = h('input', { type: 'text', class: 'widget-inline-input wg-cd-name-input', placeholder: 'Event name...' });
+      const dateInput = h('input', { type: 'date', class: 'widget-inline-input wg-date-input', title: 'Target date' });
+      const timeInput = h('input', { type: 'time', class: 'widget-inline-input wg-time-input', title: 'Target time (optional, defaults to 00:00)' });
 
       function addEvent() {
         const label = nameInput.value.trim();
         const date = dateInput.value;
+        const time = timeInput.value;
         if (!label || !date) {
           HB.dom.toast(!label ? 'Enter an event name' : 'Pick a target date');
           return;
         }
+        const entry = time ? { id: uid('cd'), label, date, time } : { id: uid('cd'), label, date };
         updateWidgetConfig(widget.id, cfg => {
-          cfg.items = [...(cfg.items || []), { id: uid('cd'), label, date }];
+          cfg.items = [...(cfg.items || []), entry];
         });
         nameInput.value = '';
         dateInput.value = '';
+        timeInput.value = '';
       }
 
       nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') addEvent(); });
+      dateInput.addEventListener('keydown', e => { if (e.key === 'Enter') addEvent(); });
+      timeInput.addEventListener('keydown', e => { if (e.key === 'Enter') addEvent(); });
 
-      const form = h('div', { class: 'widget-inline-form' },
+      const form = h('div', { class: 'widget-inline-form wg-cd-form' },
         nameInput,
         dateInput,
+        timeInput,
         h('button', { type: 'button', class: 'btn btn-sm btn-primary', text: '+', title: 'Add countdown', onclick: addEvent })
       );
 
       const listEl = h('div', { class: 'wg-cd-list' });
-      const items = [...(widget.config?.items || [])].sort((a, b) => a.date.localeCompare(b.date));
+      const items = [...(widget.config?.items || [])].sort((a, b) => {
+        const ta = parseCountdownTarget(a);
+        const tb = parseCountdownTarget(b);
+        if (!Number.isFinite(ta) && !Number.isFinite(tb)) return 0;
+        if (!Number.isFinite(ta)) return 1;
+        if (!Number.isFinite(tb)) return -1;
+        return ta - tb;
+      });
+
+      const rowRefs = [];
 
       if (!items.length) {
-        listEl.appendChild(h('div', { class: 'widget-empty-compact', text: 'Add an upcoming date above.' }));
+        listEl.appendChild(h('div', { class: 'widget-empty-compact', text: 'Add an upcoming date and time above.' }));
       } else {
-        const now = new Date();
-        now.setHours(0, 0, 0, 0);
+        const nowMs = Date.now();
         items.forEach(item => {
-          const target = new Date(`${item.date}T00:00:00`);
-          const diffDays = Math.round((target - now) / 86400000);
-          const badge = diffDays === 0 ? 'Today!' : diffDays > 0 ? `${diffDays}d left` : `${Math.abs(diffDays)}d ago`;
-          const cls = diffDays < 0 ? 'is-past' : diffDays <= 3 ? 'is-soon' : '';
-          listEl.appendChild(
-            h('div', { class: `wg-cd-row ${cls}`.trim() },
-              h('div', { class: 'wg-cd-info' },
-                h('span', { class: 'wg-cd-label', text: item.label }),
-                h('span', { class: 'wg-cd-date', text: item.date })
-              ),
-              h('span', { class: 'wg-cd-badge', text: badge }),
-              h('button', {
-                type: 'button', class: 'icon-btn', title: 'Remove', text: '✕',
-                onclick: () => updateWidgetConfig(widget.id, cfg => {
-                  cfg.items = (cfg.items || []).filter(x => x.id !== item.id);
-                })
+          const targetMs = parseCountdownTarget(item);
+          const diffMs = targetMs - nowMs;
+          const badgeEl = h('span', {
+            class: 'wg-cd-badge',
+            text: formatCountdownBadge(targetMs, nowMs, precision)
+          });
+          const cls = diffMs < 0 ? 'is-past' : diffMs <= 3 * 86400000 ? 'is-soon' : '';
+          const rowEl = h('div', { class: `wg-cd-row ${cls}`.trim() },
+            h('div', { class: 'wg-cd-info' },
+              h('span', { class: 'wg-cd-label', text: item.label }),
+              h('span', { class: 'wg-cd-date', text: item.time ? `${item.date} ${item.time}` : item.date })
+            ),
+            badgeEl,
+            h('button', {
+              type: 'button', class: 'icon-btn', title: 'Remove', text: '✕',
+              onclick: () => updateWidgetConfig(widget.id, cfg => {
+                cfg.items = (cfg.items || []).filter(x => x.id !== item.id);
               })
-            )
+            })
           );
+          rowRefs.push({ rowEl, badgeEl, targetMs });
+          listEl.appendChild(rowEl);
         });
       }
 
       bodyEl.append(form, listEl);
+
+      if (!rowRefs.length) return;
+      const intervalMs = precision === 'minute' ? 15000 : 1000;
+      const timerId = setInterval(() => {
+        const nowMs = Date.now();
+        rowRefs.forEach(({ rowEl, badgeEl, targetMs }) => {
+          const diffMs = targetMs - nowMs;
+          badgeEl.textContent = formatCountdownBadge(targetMs, nowMs, precision);
+          rowEl.classList.toggle('is-past', diffMs < 0);
+          rowEl.classList.toggle('is-soon', diffMs >= 0 && diffMs <= 3 * 86400000);
+        });
+      }, intervalMs);
+
+      return () => clearInterval(timerId);
+    },
+
+    renderConfig(container, widget, onSave) {
+      const current = widget.config?.precision === 'minute' ? 'minute' : 'second';
+      const sel = h('select', { class: 'form-control' },
+        h('option', { value: 'second', text: 'By second (e.g. 2d 05h 12m 09s)', selected: current === 'second' }),
+        h('option', { value: 'minute', text: 'By minute (e.g. 2d 5h 12m)', selected: current === 'minute' })
+      );
+      container.appendChild(h('div', { class: 'form-group' }, h('label', { text: 'Countdown Precision' }), sel));
+      return () => onSave({ precision: sel.value });
     }
   });
 
@@ -464,31 +555,7 @@
         return;
       }
 
-      const openNew = !!state().settings.openNewTab;
-      const list = h('div', { class: 'wg-link-list' });
-      items.forEach(sc => {
-        const href = HB.url.normalizeUrl(sc.url) || '#';
-        const target = sc.target === 'default' ? (openNew ? '_blank' : '_self') : sc.target;
-        const icon = sc.emoji
-          ? h('span', { class: 'wg-link-ico', text: sc.emoji })
-          : sc.iconData
-            ? h('img', { class: 'wg-link-img', src: sc.iconData, alt: '' })
-            : h('span', { class: 'wg-link-dot', style: { background: sc.color || 'var(--accent)' } });
-        list.appendChild(
-          h('a', {
-            class: 'wg-link-row',
-            href,
-            target,
-            rel: target === '_blank' ? 'noopener noreferrer' : null,
-            title: sc.url
-          },
-            icon,
-            h('span', { class: 'wg-link-title', text: sc.title }),
-            h('span', { class: 'wg-link-host', text: sc.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] })
-          )
-        );
-      });
-      bodyEl.appendChild(list);
+      bodyEl.appendChild(HB.widgets.buildCompactLinkList(items));
     },
 
     renderConfig(container, widget, onSave) {

@@ -931,8 +931,21 @@ body.is-widget-resizing * {
 }
 
 /* ---- Countdowns Widget ---- */
+.wg-cd-form {
+  flex-wrap: wrap;
+}
+
+.wg-cd-name-input {
+  flex: 1 1 120px;
+  min-width: 100px;
+}
+
 .wg-date-input {
   flex: 0 0 124px;
+}
+
+.wg-time-input {
+  flex: 0 0 88px;
 }
 
 .wg-cd-list {
@@ -1351,13 +1364,37 @@ body.is-widget-resizing * {
 }
 
 /* ---- Ambient Quote Widget ---- */
+.widget-type-ambient .widget-body {
+  padding: 0;
+}
+
 .wg-quote-wrap {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 8px;
   height: 100%;
-  padding: 4px 6px;
+  padding: 12px 14px;
+}
+
+.wg-quote-wrap.has-bg {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.wg-quote-wrap.has-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 14, 22, 0.52) 0%, rgba(10, 14, 22, 0.72) 100%);
+  pointer-events: none;
+}
+
+.wg-quote-wrap.has-bg > * {
+  position: relative;
+  z-index: 1;
 }
 
 .wg-quote-text {
@@ -1365,6 +1402,11 @@ body.is-widget-resizing * {
   font-weight: 500;
   line-height: 1.45;
   color: var(--text);
+}
+
+.wg-quote-wrap.has-bg .wg-quote-text {
+  color: #f8fafc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 
 .wg-quote-foot {
@@ -1378,6 +1420,21 @@ body.is-widget-resizing * {
   font-style: normal;
   font-size: 0.74rem;
   color: var(--text-muted);
+}
+
+.wg-quote-wrap.has-bg .wg-quote-author {
+  color: rgba(241, 245, 249, 0.88);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.wg-quote-wrap.has-bg .wg-quote-next {
+  color: rgba(248, 250, 252, 0.9);
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.wg-quote-wrap.has-bg .wg-quote-next:hover {
+  background: rgba(15, 23, 42, 0.55);
+  color: #ffffff;
 }
 
 #widgetPickerModal .modal {

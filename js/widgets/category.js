@@ -6,6 +6,36 @@
   const HB = (window.HB = window.HB || {});
   const { h, clear } = HB.dom;
 
+  function buildCompactLinkList(items) {
+    const openNew = !!HB.store.state.settings?.openNewTab;
+    const list = h('div', { class: 'wg-link-list' });
+    items.forEach(sc => {
+      const href = HB.url.normalizeUrl(sc.url) || '#';
+      const target = sc.target === 'default' ? (openNew ? '_blank' : '_self') : sc.target;
+      const icon = sc.emoji
+        ? h('span', { class: 'wg-link-ico', text: sc.emoji })
+        : sc.iconData
+          ? h('img', { class: 'wg-link-img', src: sc.iconData, alt: '' })
+          : h('span', { class: 'wg-link-dot', style: { background: sc.color || 'var(--accent)' } });
+      list.appendChild(
+        h('a', {
+          class: 'wg-link-row',
+          href,
+          target,
+          rel: target === '_blank' ? 'noopener noreferrer' : null,
+          title: sc.url
+        },
+          icon,
+          h('span', { class: 'wg-link-title', text: sc.title }),
+          h('span', { class: 'wg-link-host', text: sc.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] })
+        )
+      );
+    });
+    return list;
+  }
+
+  HB.widgets.buildCompactLinkList = buildCompactLinkList;
+
   HB.widgets.register({
     type: 'category',
     title: 'Shortcut Group',
@@ -63,6 +93,12 @@
         return;
       }
 
+      const layout = widget.config?.layout === 'list' ? 'list' : 'cards';
+      if (layout === 'list') {
+        bodyEl.appendChild(buildCompactLinkList(items));
+        return;
+      }
+
       const grid = h('div', { class: 'cards-grid widget-cards-grid', dataset: { categoryId: cat.id } },
         items.map(sc => ctx.buildCard(sc, { inWidget: true }))
       );
@@ -71,6 +107,7 @@
 
     renderConfig(container, widget, onSave) {
       const cats = HB.store.state.categories || [];
+      const currentLayout = widget.config?.layout === 'list' ? 'list' : 'cards';
       const sel = h('select', { class: 'form-control' },
         cats.map(c => h('option', {
           value: c.id,
@@ -78,13 +115,21 @@
           selected: c.id === widget.config?.categoryId
         }))
       );
-      container.appendChild(
+      const layoutSel = h('select', { class: 'form-control' },
+        h('option', { value: 'cards', text: 'Card Grid (default)', selected: currentLayout === 'cards' }),
+        h('option', { value: 'list', text: 'Compact Link List', selected: currentLayout === 'list' })
+      );
+      container.append(
         h('div', { class: 'form-group' },
           h('label', { text: 'Category' }),
           sel
+        ),
+        h('div', { class: 'form-group' },
+          h('label', { text: 'Display Layout' }),
+          layoutSel
         )
       );
-      return () => onSave({ categoryId: sel.value });
+      return () => onSave({ categoryId: sel.value, layout: layoutSel.value });
     }
   });
 })();

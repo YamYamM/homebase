@@ -300,7 +300,8 @@
   /* =====================================================================
    * 3. Ambient Quote & Focus Card
    * ===================================================================== */
-  const QUOTES = [
+  const QUOTES_URL = 'data/quotes.txt';
+  const FALLBACK_QUOTES = [
     { text: 'Simplicity is prerequisite for reliability.', author: 'Edsger W. Dijkstra' },
     { text: 'Make it work, make it right, make it fast.', author: 'Kent Beck' },
     { text: 'Less, but better.', author: 'Dieter Rams' },
@@ -310,6 +311,70 @@
     { text: 'Clarity precedes mastery.', author: 'Robin Sharma' },
     { text: 'The best way to predict the future is to invent it.', author: 'Alan Kay' }
   ];
+
+  function parseQuotesText(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) return [];
+    const out = [];
+    const lines = raw.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line || line.startsWith('#')) continue;
+      const sep = line.lastIndexOf('|');
+      if (sep !== -1) {
+        const text = line.slice(0, sep).trim();
+        const author = line.slice(sep + 1).trim();
+        if (text) out.push({ text, author });
+      } else {
+        out.push({ text: line, author: '' });
+      }
+    }
+    return out;
+  }
+
+  function getDayOfYear() {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), 0, 0);
+    return Math.floor((now - start) / 86400000);
+  }
+
+  const embeddedQuotes = parseQuotesText(HB.data && HB.data.quotesText);
+  let quoteList = embeddedQuotes.length ? embeddedQuotes : FALLBACK_QUOTES;
+  let quoteFetchPromise = null;
+  const quoteListeners = new Set();
+
+  function loadQuotesFromTxt() {
+    if (quoteFetchPromise) return quoteFetchPromise;
+    if (!/^https?:$/i.test(window.location.protocol) || typeof fetch !== 'function') {
+      return Promise.resolve(quoteList);
+    }
+    quoteFetchPromise = fetch(QUOTES_URL)
+      .then(res => (res.ok ? res.text() : ''))
+      .then(text => {
+        const parsed = parseQuotesText(text);
+        if (parsed.length) {
+          quoteList = parsed;
+          quoteListeners.forEach(fn => fn());
+        }
+        return quoteList;
+      })
+      .catch(() => quoteList);
+    return quoteFetchPromise;
+  }
+
+  const FOCUS_BACKGROUNDS = [
+    { id: 'misty-mountains', label: 'Misty Highlands', src: 'assets/focus/misty-mountains.jpg' },
+    { id: 'quiet-forest', label: 'Pine Canyon', src: 'assets/focus/quiet-forest.jpg' },
+    { id: 'ocean-horizon', label: 'Sea Cliffs', src: 'assets/focus/ocean-horizon.jpg' },
+    { id: 'river-valley', label: 'Blue Fjord', src: 'assets/focus/river-valley.jpg' }
+  ];
+
+  function resolveFocusBackground(bgId) {
+    if (bgId === 'none') return null;
+    if (!bgId || bgId === 'rotate') {
+      return FOCUS_BACKGROUNDS[getDayOfYear() % FOCUS_BACKGROUNDS.length];
+    }
+    return FOCUS_BACKGROUNDS.find(b => b.id === bgId) || null;
+  }
 
   HB.widgets.register({
     type: 'ambient',
@@ -334,9 +399,16 @@
       clear(bodyEl);
       const customText = (widget.config?.customText || '').trim();
       const customAuthor = (widget.config?.customAuthor || '').trim();
-      let idx = Number.isInteger(widget.config?.quoteIdx)
-        ? widget.config.quoteIdx % QUOTES.length
-        : new Date().getDate() % QUOTES.length;
+      const bg = resolveFocusBackground(widget.config?.bg);
+
+      function resolveIdx() {
+        const len = quoteList.length || 1;
+        return Number.isInteger(widget.config?.quoteIdx)
+          ? ((widget.config.quoteIdx % len) + len) % len
+          : getDayOfYear() % len;
+      }
+
+      let idx = resolveIdx();
 
       const quoteEl = h('blockquote', { class: 'wg-quote-text' });
       const authorEl = h('cite', { class: 'wg-quote-author' });
@@ -346,9 +418,9 @@
           quoteEl.textContent = `“${customText}”`;
           authorEl.textContent = customAuthor ? `— ${customAuthor}` : '';
         } else {
-          const q = QUOTES[idx];
+          const q = quoteList[idx % quoteList.length];
           quoteEl.textContent = `“${q.text}”`;
-          authorEl.textContent = `— ${q.author}`;
+          authorEl.textContent = q.author ? `— ${q.author}` : '';
         }
       }
 
@@ -359,7 +431,7 @@
             title: 'Next quote',
             text: '↻',
             onclick: () => {
-              idx = (idx + 1) % QUOTES.length;
+              idx = (idx + 1) % quoteList.length;
               paint();
               updateWidgetConfig(widget.id, cfg => { cfg.quoteIdx = idx; });
             }
@@ -367,19 +439,33 @@
         : null;
 
       paint();
+      const wrapProps = { class: `wg-quote-wrap${bg ? ' has-bg' : ''}` };
+      if (bg) {
+        wrapProps.style = `background-image: url('${bg.src}')`;
+      }
       bodyEl.appendChild(
-        h('div', { class: 'wg-quote-wrap' },
+        h('div', wrapProps,
           quoteEl,
           h('div', { class: 'wg-quote-foot' }, authorEl, nextBtn)
         )
       );
+
+      if (customText) return;
+
+      const onUpdate = () => {
+        idx = resolveIdx();
+        paint();
+      };
+      quoteListeners.add(onUpdate);
+      loadQuotesFromTxt();
+      return () => quoteListeners.delete(onUpdate);
     },
 
     renderConfig(container, widget, onSave) {
       const textIn = h('textarea', {
         class: 'form-control',
         rows: 3,
-        placeholder: 'Leave blank to use built-in rotating quotes...',
+        placeholder: 'Leave blank to use quotes from data/quotes.txt...',
         value: widget.config?.customText || ''
       });
       const authorIn = h('input', {
@@ -388,11 +474,23 @@
         placeholder: 'Author or caption (optional)',
         value: widget.config?.customAuthor || ''
       });
+      const currentBg = widget.config?.bg || 'rotate';
+      const bgSel = h('select', { class: 'form-control' },
+        h('option', { value: 'rotate', text: 'Rotate daily', selected: currentBg === 'rotate' }),
+        h('option', { value: 'none', text: 'None (theme default)', selected: currentBg === 'none' }),
+        ...FOCUS_BACKGROUNDS.map(b => h('option', {
+          value: b.id,
+          text: b.label,
+          selected: currentBg === b.id
+        }))
+      );
       container.append(
+        h('div', { class: 'form-group' }, h('label', { text: 'Background Image' }), bgSel),
         h('div', { class: 'form-group' }, h('label', { text: 'Custom Quote / Mantra' }), textIn),
         h('div', { class: 'form-group' }, h('label', { text: 'Author / Attribution' }), authorIn)
       );
       return () => onSave({
+        bg: bgSel.value,
         customText: textIn.value.trim(),
         customAuthor: authorIn.value.trim()
       });
