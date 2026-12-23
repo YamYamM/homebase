@@ -1,0 +1,83 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JS syntax
+        run: |
+          find js data -name '*.js' -print0 | sort -z | xargs -0 -n 1 node --check
+
+      - name: Check for forbidden ES module syntax (file:// safety)
+        run: |
+          if grep -rnE '^\s*(import|export)\b' js/ data/*.js; then
+            echo "Found ES module import/export syntax, which breaks file:// loading."
+            exit 1
+          fi
+
+      - name: Check homepage.html and widget asset wiring
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+
+          missing = []
+          with open("homepage.html", encoding="utf-8") as f:
+              html = f.read()
+
+          for attr, pattern in [
+              ("script src", r'<script[^>]+src="([^"]+)"'),
+              ("link href", r'<link[^>]+href="([^"]+)"'),
+          ]:
+              for ref in re.findall(pattern, html):
+                  if ref.startswith(("http://", "https://", "data:", "#")):
+                      continue
+                  path = ref.split("?")[0].split("#")[0]
+                  if not os.path.exists(path):
+                      missing.append(f"homepage.html ({attr}): {path}")
+
+          with open("js/widgets/ambient.js", encoding="utf-8") as f:
+              ambient = f.read()
+          for ref in re.findall(r"assets/focus/[^'\"]+", ambient):
+              if not os.path.exists(ref):
+                  missing.append(f"js/widgets/ambient.js: {ref}")
+
+          if missing:
+              print("Missing referenced assets:")
+              for item in missing:
+                  print(f"  - {item}")
+              sys.exit(1)
+          print("All referenced assets exist.")
+          EOF
+
+      - name: Check data/quotes.js matches data/quotes.txt
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const vm = require('vm');
+
+          const txt = fs.readFileSync('data/quotes.txt', 'utf8');
+          const js = fs.readFileSync('data/quotes.js', 'utf8');
+          const sandbox = { window: {} };
+          vm.runInNewContext(js, sandbox);
+
+          const embedded = sandbox.window.HB && sandbox.window.HB.data && sandbox.window.HB.data.quotesText;
+          if (embedded !== txt) {
+            console.error('data/quotes.js is out of sync with data/quotes.txt.');
+            process.exit(1);
+          }
+          console.log('data/quotes.js matches data/quotes.txt.');
+          EOF
