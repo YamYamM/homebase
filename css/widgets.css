@@ -181,6 +181,11 @@ body.is-widget-resizing * {
 .widget-header-action {
   padding: 3px 8px;
   font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.widget-header-action-inline {
+  margin-left: 2px;
 }
 
 .widget-controls {
@@ -234,6 +239,16 @@ body.is-widget-resizing * {
 .widget-ctrl-btn {
   padding: 3px 5px;
   font-size: 0.75rem;
+}
+
+.widget-ctrl-btn .hb-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.widget-ctrl-btn[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .widget-ctrl-danger:hover {

@@ -1051,6 +1051,25 @@
       controls.appendChild(presetsWrap);
     }
 
+    if (typeof def.getHeaderControls === 'function') {
+      const extraControls = def.getHeaderControls(widget) || [];
+      extraControls.forEach(ctrl => {
+        if (!ctrl) return;
+        const btn = h('button', {
+          type: 'button',
+          class: `icon-btn widget-ctrl-btn${ctrl.className ? ' ' + ctrl.className : ''}`,
+          title: ctrl.title || ctrl.label || '',
+          'aria-label': ctrl.ariaLabel || ctrl.title || ctrl.label || '',
+          'aria-pressed': typeof ctrl.pressed === 'boolean' ? String(ctrl.pressed) : null,
+          onclick: e => {
+            e.stopPropagation();
+            if (typeof ctrl.onClick === 'function') ctrl.onClick();
+          }
+        }, ctrl.icon ? HB.ui.icon(ctrl.icon) : (ctrl.label || ''));
+        controls.appendChild(btn);
+      });
+    }
+
     if (typeof def.renderConfig === 'function' || def.resizable !== false) {
       controls.appendChild(
         h('button', {
@@ -1115,22 +1134,25 @@
       const hdrInfo = typeof def.getHeader === 'function'
         ? def.getHeader(widget)
         : { title: def.title };
+      const actionBtn = hdrInfo.headerAction
+        ? h('button', {
+            type: 'button',
+            class: `btn btn-sm widget-header-action${hdrInfo.headerAction.placement === 'inline' ? ' widget-header-action-inline' : ''}`,
+            title: hdrInfo.headerAction.title || hdrInfo.headerAction.label,
+            text: hdrInfo.headerAction.label,
+            onclick: e => { e.stopPropagation(); hdrInfo.headerAction.onClick(); }
+          })
+        : null;
+      const isInlineAction = hdrInfo.headerAction?.placement === 'inline';
       const headerLeft = h('div', { class: 'widget-header-left' },
         h('span', { class: 'widget-drag-grip', title: 'Drag widget to reposition', 'aria-hidden': 'true' }, HB.ui.icon('grip')),
         hdrInfo.dotColor ? h('span', { class: 'cat-dot', style: { background: hdrInfo.dotColor } }) : null,
         h('h3', { class: 'widget-title', text: hdrInfo.title || def.title }),
-        hdrInfo.meta ? h('span', { class: 'widget-meta', text: hdrInfo.meta }) : null
+        hdrInfo.meta ? h('span', { class: 'widget-meta', text: hdrInfo.meta }) : null,
+        isInlineAction ? actionBtn : null
       );
       const headerRight = h('div', { class: 'widget-header-right' },
-        hdrInfo.headerAction
-          ? h('button', {
-              type: 'button',
-              class: 'btn btn-sm widget-header-action',
-              title: hdrInfo.headerAction.title || hdrInfo.headerAction.label,
-              text: hdrInfo.headerAction.label,
-              onclick: e => { e.stopPropagation(); hdrInfo.headerAction.onClick(); }
-            })
-          : null,
+        !isInlineAction ? actionBtn : null,
         controls
       );
       const header = h('header', { class: 'widget-header' }, headerLeft, headerRight);

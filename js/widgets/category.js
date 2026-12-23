@@ -63,9 +63,32 @@
         headerAction: {
           label: '+ Add',
           title: `Add shortcut to ${cat.name}`,
+          placement: 'inline',
           onClick: () => HB.shortcutModal?.open(null, cat.id)
         }
       };
+    },
+
+    getHeaderControls(widget) {
+      const isList = widget.config?.layout === 'list';
+      const title = isList
+        ? 'Layout: Compact List (click to switch to Card Grid)'
+        : 'Layout: Card Grid (click to switch to Compact List)';
+      return [
+        {
+          icon: isList ? 'list' : 'group-productivity',
+          title,
+          ariaLabel: title,
+          pressed: isList,
+          onClick: () => {
+            HB.store.update(s => {
+              const target = (s.widgets || []).find(w => w.id === widget.id);
+              if (!target) return;
+              target.config = { ...(target.config || {}), layout: isList ? 'cards' : 'list' };
+            }, ['widgets']);
+          }
+        }
+      ];
     },
 
     render(bodyEl, widget, ctx) {
