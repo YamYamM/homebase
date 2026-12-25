@@ -46,9 +46,213 @@
    * 1. Local Service Status (Ping localhost / LAN HTTP services)
    * ===================================================================== */
   const DEFAULT_SERVICES = [
-    { id: 'svc-1', name: 'Local Dev (3000)', url: 'http://localhost:3000' },
-    { id: 'svc-2', name: 'API Server (8080)', url: 'http://localhost:8080' }
+    { id: 'svc-1', name: 'Local Dev', url: 'http://localhost:3000' },
+    { id: 'svc-2', name: 'API Server', url: 'http://localhost:8080' }
   ];
+
+  const COMMON_PORT_NAMES = {
+    '3000': 'Web App',
+    '3001': 'Web App',
+    '4200': 'Angular',
+    '5000': 'Flask',
+    '5173': 'Vite',
+    '5174': 'Vite',
+    '8000': 'API',
+    '8080': 'Server',
+    '8081': 'Server',
+    '8443': 'HTTPS Server',
+    '9000': 'Dashboard',
+    '9090': 'Prometheus',
+    '11434': 'Ollama'
+  };
+
+  const REFRESH_OPTIONS = [
+    { label: 'Every 15s', value: 15 },
+    { label: 'Every 30s', value: 30 },
+    { label: 'Every 60s', value: 60 },
+    { label: 'Every 2m', value: 120 },
+    { label: 'Manual only', value: 0 }
+  ];
+
+  function parseServiceParts(urlStr) {
+    const normalized = normalizeServiceUrl(urlStr);
+    if (!normalized) return { scheme: 'http', host: 'localhost', port: '', path: '' };
+    try {
+      const u = new URL(normalized);
+      const scheme = u.protocol === 'https:' ? 'https' : 'http';
+      const path = (u.pathname && u.pathname !== '/' ? u.pathname : '') + u.search + u.hash;
+      return {
+        scheme,
+        host: u.hostname || 'localhost',
+        port: u.port || '',
+        path
+      };
+    } catch {
+      return { scheme: 'http', host: 'localhost', port: '', path: '' };
+    }
+  }
+
+  function buildServiceUrl({ scheme = 'http', host = '', port = '', path = '' }) {
+    let cleanScheme = scheme === 'https' ? 'https' : 'http';
+    let cleanHost = String(host || '').trim();
+    let cleanPort = String(port || '').trim().replace(/^:/, '');
+    let cleanPath = String(path || '').trim();
+
+    // If user pasted a full URL into Host, parse it gently
+    if (/^https?:\/\//i.test(cleanHost)) {
+      const parsed = parseServiceParts(cleanHost);
+      cleanScheme = parsed.scheme;
+      cleanHost = parsed.host;
+      if (!cleanPort && parsed.port) cleanPort = parsed.port;
+      if (!cleanPath && parsed.path) cleanPath = parsed.path;
+    } else if (cleanHost.includes('/')) {
+      const slashIdx = cleanHost.indexOf('/');
+      if (!cleanPath) cleanPath = cleanHost.slice(slashIdx);
+      cleanHost = cleanHost.slice(0, slashIdx);
+    }
+
+    // If user typed host:port into Host field
+    const hostPortMatch = cleanHost.match(/^([a-z0-9.-]+):(\d{1,5})$/i);
+    if (hostPortMatch) {
+      cleanHost = hostPortMatch[1];
+      if (!cleanPort) cleanPort = hostPortMatch[2];
+    }
+
+    if (!cleanHost) {
+      if (!cleanPort) return { url: '', error: 'Enter a host or port.' };
+      cleanHost = 'localhost';
+    }
+
+    if (cleanPort) {
+      if (!/^\d{1,5}$/.test(cleanPort)) return { url: '', error: 'Port must be a number (1–65535).' };
+      const portNum = Number(cleanPort);
+      if (portNum < 1 || portNum > 65535) return { url: '', error: 'Port must be between 1 and 65535.' };
+    }
+
+    if (cleanPath && !cleanPath.startsWith('/')) {
+      cleanPath = `/${cleanPath}`;
+    }
+
+    const candidate = `${cleanScheme}://${cleanHost}${cleanPort ? `:${cleanPort}` : ''}${cleanPath}`;
+    const url = normalizeServiceUrl(candidate);
+    if (!url) return { url: '', error: 'Enter a valid host, port, or URL.' };
+    return { url, error: '' };
+  }
+
+  function formatEndpointBadge(urlStr) {
+    const { host, port, path } = parseServiceParts(urlStr);
+    const isLocal = host === 'localhost';
+    const hostPart = isLocal && port ? '' : host;
+    const portPart = port ? `:${port}` : '';
+    const shortPath = path && path.length > 16 ? `${path.slice(0, 15)}…` : path;
+    return `${hostPart}${portPart}${shortPath}`;
+  }
+
+  function createServiceEditorForm({ initial = {}, submitLabel = 'Add', onSubmit, onCancel }) {
+    let scheme = initial.scheme === 'https' ? 'https' : 'http';
+
+    const nameInput = h('input', {
+      type: 'text',
+      class: 'widget-inline-input wg-svc-in-name',
+      placeholder: initial.port && COMMON_PORT_NAMES[initial.port]
+        ? COMMON_PORT_NAMES[initial.port]
+        : 'Service name (optional)',
+      value: initial.name || '',
+      'aria-label': 'Service name'
+    });
+
+    const schemeBtn = h('button', {
+      type: 'button',
+      class: 'wg-svc-scheme-btn',
+      text: scheme,
+      title: 'Toggle http / https',
+      onclick: () => {
+        scheme = scheme === 'http' ? 'https' : 'http';
+        schemeBtn.textContent = scheme;
+      }
+    });
+
+    const hostInput = h('input', {
+      type: 'text',
+      class: 'widget-inline-input wg-svc-in-host',
+      placeholder: 'localhost',
+      value: initial.host || '',
+      'aria-label': 'Host'
+    });
+
+    const portInput = h('input', {
+      type: 'text',
+      inputmode: 'numeric',
+      class: 'widget-inline-input wg-svc-in-port',
+      placeholder: '3000',
+      value: initial.port || '',
+      'aria-label': 'Port'
+    });
+
+    const pathInput = h('input', {
+      type: 'text',
+      class: 'widget-inline-input wg-svc-in-path',
+      placeholder: '/health (optional)',
+      value: initial.path || '',
+      'aria-label': 'Path'
+    });
+
+    function updateNamePlaceholder() {
+      const p = portInput.value.trim();
+      nameInput.placeholder = COMMON_PORT_NAMES[p] || 'Service name (optional)';
+    }
+    portInput.addEventListener('input', updateNamePlaceholder);
+
+    function submit() {
+      const { url, error } = buildServiceUrl({
+        scheme,
+        host: hostInput.value,
+        port: portInput.value,
+        path: pathInput.value
+      });
+      if (!url) {
+        HB.dom.toast(error || 'Enter a valid host or port');
+        return;
+      }
+      const typedName = nameInput.value.trim();
+      const portKey = portInput.value.trim();
+      const name = typedName || COMMON_PORT_NAMES[portKey] || url.replace(/^https?:\/\//i, '');
+      onSubmit({ name, url });
+    }
+
+    function onKeyDown(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submit();
+      } else if (e.key === 'Escape' && onCancel) {
+        e.preventDefault();
+        onCancel();
+      }
+    }
+
+    [nameInput, hostInput, portInput, pathInput].forEach(el => {
+      el.addEventListener('keydown', onKeyDown);
+    });
+
+    const formEl = h('div', { class: 'wg-svc-form' },
+      h('div', { class: 'wg-svc-form-row' }, nameInput),
+      h('div', { class: 'wg-svc-form-row wg-svc-form-endpoint' },
+        schemeBtn,
+        hostInput,
+        h('span', { class: 'wg-svc-colon', text: ':' }),
+        portInput
+      ),
+      h('div', { class: 'wg-svc-form-row wg-svc-form-foot' },
+        pathInput,
+        h('div', { class: 'wg-svc-form-btns' },
+          onCancel ? h('button', { type: 'button', class: 'btn btn-sm', text: 'Cancel', onclick: onCancel }) : null,
+          h('button', { type: 'button', class: 'btn btn-sm btn-primary', text: submitLabel, onclick: submit })
+        )
+      )
+    );
+
+    return { formEl, focus: () => nameInput.focus() };
+  }
 
   async function probeUrl(url, timeoutMs = 2500) {
     if (!url || url === '#') return { up: false, ms: 0 };
@@ -87,70 +291,146 @@
     render(bodyEl, widget) {
       clear(bodyEl);
       let alive = true;
+      let isAddOpen = false;
+      let editingId = null;
+
       const services = Array.isArray(widget.config?.services) ? widget.config.services : DEFAULT_SERVICES;
-
-      const quickInput = h('input', {
-        type: 'text',
-        class: 'widget-inline-input',
-        placeholder: 'Port or URL (e.g. 3000, localhost:8080)...'
-      });
-
-      function addQuickService() {
-        const raw = quickInput.value.trim();
-        if (!raw) return;
-        const url = normalizeServiceUrl(raw);
-        if (!url) {
-          HB.dom.toast('Enter a valid port (e.g. 3000) or http(s):// URL');
-          return;
-        }
-        const label = raw.replace(/^https?:\/\//i, '');
-        updateWidgetConfig(widget.id, cfg => {
-          const base = Array.isArray(cfg.services) ? cfg.services : DEFAULT_SERVICES;
-          cfg.services = [...base, { id: uid('svc'), name: label, url }];
-        });
-        quickInput.value = '';
-      }
-
-      quickInput.addEventListener('keydown', e => { if (e.key === 'Enter') addQuickService(); });
-
-      const addForm = h('div', { class: 'widget-inline-form' },
-        quickInput,
-        h('button', { type: 'button', class: 'btn btn-sm btn-primary', text: '+', title: 'Add endpoint', onclick: addQuickService })
-      );
+      const refreshSec = typeof widget.config?.refreshSec === 'number' ? widget.config.refreshSec : 30;
 
       const statusMeta = h('span', { class: 'wg-svc-hint', text: 'Checking HTTP endpoints...' });
+      const addToggleBtn = h('button', {
+        type: 'button',
+        class: 'btn btn-sm',
+        text: '+ Add',
+        title: 'Add a service',
+        onclick: () => {
+          isAddOpen = !isAddOpen;
+          if (isAddOpen) editingId = null;
+          renderAddSlot();
+          renderList();
+        }
+      });
+
+      const addSlot = h('div', { class: 'wg-svc-add-slot' });
       const list = h('div', { class: 'wg-svc-list' });
       const rows = new Map();
 
-      services.forEach(svc => {
-        const dot = h('span', { class: 'wg-svc-dot is-checking' });
-        const msEl = h('span', { class: 'wg-svc-ms', text: '…' });
-        const safeUrl = normalizeServiceUrl(svc.url) || '#';
-        rows.set(svc.id, { svc, dot, msEl, safeUrl });
-        list.appendChild(
-          h('div', { class: 'wg-svc-item' },
-            h('a', { class: 'wg-svc-row', href: safeUrl, target: '_blank', rel: 'noopener noreferrer', title: `${safeUrl} (HTTP reachability check)` },
-              dot,
-              h('span', { class: 'wg-svc-name', text: svc.name }),
-              msEl
-            ),
-            h('button', {
-              type: 'button',
-              class: 'icon-btn',
-              title: 'Remove service',
-              text: '✕',
-              onclick: () => updateWidgetConfig(widget.id, cfg => {
-                const base = Array.isArray(cfg.services) ? cfg.services : DEFAULT_SERVICES;
-                cfg.services = base.filter(x => x.id !== svc.id);
-              })
-            })
-          )
-        );
-      });
+      function renderAddSlot() {
+        clear(addSlot);
+        addToggleBtn.textContent = isAddOpen ? 'Close' : '+ Add';
+        addToggleBtn.classList.toggle('is-active', isAddOpen);
+        if (!isAddOpen) return;
+        const editor = createServiceEditorForm({
+          submitLabel: 'Add',
+          onSubmit: ({ name, url }) => {
+            updateWidgetConfig(widget.id, cfg => {
+              const base = Array.isArray(cfg.services) ? cfg.services : DEFAULT_SERVICES;
+              cfg.services = [...base, { id: uid('svc'), name, url }];
+            });
+          },
+          onCancel: () => {
+            isAddOpen = false;
+            renderAddSlot();
+          }
+        });
+        addSlot.appendChild(editor.formEl);
+        requestAnimationFrame(() => editor.focus());
+      }
+
+      function renderList() {
+        clear(list);
+        rows.clear();
+
+        if (!services.length) {
+          list.appendChild(h('p', { class: 'wg-svc-empty', text: 'No services yet. Click + Add to monitor a localhost port or LAN app.' }));
+          return;
+        }
+
+        services.forEach(svc => {
+          const safeUrl = normalizeServiceUrl(svc.url) || '#';
+
+          if (editingId === svc.id) {
+            const parts = parseServiceParts(safeUrl);
+            const editor = createServiceEditorForm({
+              initial: {
+                name: svc.name || '',
+                scheme: parts.scheme,
+                host: parts.host === 'localhost' ? '' : parts.host,
+                port: parts.port,
+                path: parts.path
+              },
+              submitLabel: 'Save',
+              onSubmit: ({ name, url }) => {
+                editingId = null;
+                updateWidgetConfig(widget.id, cfg => {
+                  const base = Array.isArray(cfg.services) ? cfg.services : DEFAULT_SERVICES;
+                  cfg.services = base.map(x => x.id === svc.id ? { ...x, name, url } : x);
+                });
+              },
+              onCancel: () => {
+                editingId = null;
+                renderList();
+              }
+            });
+            list.appendChild(h('div', { class: 'wg-svc-item is-editing' }, editor.formEl));
+            requestAnimationFrame(() => editor.focus());
+            return;
+          }
+
+          const dot = h('span', { class: 'wg-svc-dot is-checking' });
+          const msEl = h('span', { class: 'wg-svc-ms', text: '…' });
+          const badge = formatEndpointBadge(safeUrl);
+          rows.set(svc.id, { svc, dot, msEl, safeUrl });
+
+          list.appendChild(
+            h('div', { class: 'wg-svc-item' },
+              h('a', {
+                class: 'wg-svc-row',
+                href: safeUrl,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                title: `${safeUrl} (HTTP reachability check)`
+              },
+                dot,
+                h('span', { class: 'wg-svc-name', text: svc.name || badge }),
+                badge && badge !== svc.name ? h('span', { class: 'wg-svc-endpoint', text: badge }) : null,
+                msEl
+              ),
+              h('div', { class: 'wg-svc-item-actions' },
+                h('button', {
+                  type: 'button',
+                  class: 'icon-btn',
+                  title: 'Edit service',
+                  'aria-label': 'Edit service',
+                  text: '✎',
+                  onclick: () => {
+                    isAddOpen = false;
+                    editingId = svc.id;
+                    renderAddSlot();
+                    renderList();
+                    checkAll();
+                  }
+                }),
+                h('button', {
+                  type: 'button',
+                  class: 'icon-btn',
+                  title: 'Remove service',
+                  'aria-label': 'Remove service',
+                  text: '✕',
+                  onclick: () => updateWidgetConfig(widget.id, cfg => {
+                    const base = Array.isArray(cfg.services) ? cfg.services : DEFAULT_SERVICES;
+                    cfg.services = base.filter(x => x.id !== svc.id);
+                  })
+                })
+              )
+            )
+          );
+        });
+      }
 
       async function checkAll() {
         if (!rows.size) {
-          statusMeta.textContent = 'Add a localhost port or HTTP URL above';
+          statusMeta.textContent = services.length ? 'Editing...' : '0 services';
           return;
         }
         statusMeta.textContent = 'Checking...';
@@ -171,46 +451,195 @@
 
       const bar = h('div', { class: 'wg-svc-bar' },
         statusMeta,
-        h('button', { type: 'button', class: 'btn btn-sm', text: 'Refresh', onclick: checkAll })
+        h('div', { class: 'wg-svc-actions' },
+          addToggleBtn,
+          h('button', { type: 'button', class: 'btn btn-sm', text: 'Refresh', onclick: checkAll })
+        )
       );
 
-      bodyEl.append(addForm, bar, list);
+      renderAddSlot();
+      renderList();
+      bodyEl.append(bar, addSlot, list);
       checkAll();
-      const timerId = setInterval(checkAll, 30000);
+
+      const timerId = refreshSec > 0 ? setInterval(checkAll, refreshSec * 1000) : null;
       return () => {
         alive = false;
-        clearInterval(timerId);
+        if (timerId) clearInterval(timerId);
       };
     },
 
     renderConfig(container, widget, onSave) {
       const current = Array.isArray(widget.config?.services) ? widget.config.services : DEFAULT_SERVICES;
-      const ta = h('textarea', {
-        class: 'form-control',
-        rows: 5,
-        placeholder: 'Name | http://localhost:3000\nAPI | 8080',
-        value: current.map(s => `${s.name} | ${s.url}`).join('\n')
+      const currentRefresh = typeof widget.config?.refreshSec === 'number' ? widget.config.refreshSec : 30;
+
+      const draft = current.map(s => {
+        const parts = parseServiceParts(s.url);
+        return {
+          id: s.id || uid('svc'),
+          name: s.name || '',
+          scheme: parts.scheme,
+          host: parts.host === 'localhost' ? '' : parts.host,
+          port: parts.port,
+          path: parts.path
+        };
       });
+
+      const refreshSelect = h('select', { class: 'form-control' },
+        ...REFRESH_OPTIONS.map(opt => {
+          const option = h('option', { value: String(opt.value), text: opt.label });
+          if (opt.value === currentRefresh) option.selected = true;
+          return option;
+        })
+      );
+
+      const rowsWrap = h('div', { class: 'wg-svc-cfg-list' });
+
+      function renderDraftRows() {
+        clear(rowsWrap);
+        if (!draft.length) {
+          rowsWrap.appendChild(h('p', { class: 'status-text', text: 'No services configured.' }));
+          return;
+        }
+        draft.forEach((item, idx) => {
+          const nameIn = h('input', {
+            type: 'text',
+            class: 'form-control wg-svc-cfg-name',
+            placeholder: 'Name',
+            value: item.name,
+            oninput: e => { item.name = e.target.value; }
+          });
+
+          const schemeSel = h('select', {
+            class: 'form-control wg-svc-cfg-scheme',
+            onchange: e => { item.scheme = e.target.value; }
+          },
+            h('option', { value: 'http', text: 'http' }),
+            h('option', { value: 'https', text: 'https' })
+          );
+          schemeSel.value = item.scheme;
+
+          const hostIn = h('input', {
+            type: 'text',
+            class: 'form-control wg-svc-cfg-host',
+            placeholder: 'localhost',
+            value: item.host,
+            oninput: e => { item.host = e.target.value; }
+          });
+
+          const portIn = h('input', {
+            type: 'text',
+            inputmode: 'numeric',
+            class: 'form-control wg-svc-cfg-port',
+            placeholder: 'Port',
+            value: item.port,
+            oninput: e => { item.port = e.target.value; }
+          });
+
+          const pathIn = h('input', {
+            type: 'text',
+            class: 'form-control wg-svc-cfg-path',
+            placeholder: '/path',
+            value: item.path,
+            oninput: e => { item.path = e.target.value; }
+          });
+
+          rowsWrap.appendChild(
+            h('div', { class: 'wg-svc-cfg-row' },
+              h('div', { class: 'wg-svc-cfg-line' },
+                nameIn,
+                h('div', { class: 'wg-svc-cfg-btns' },
+                  h('button', {
+                    type: 'button',
+                    class: 'icon-btn',
+                    title: 'Move up',
+                    disabled: idx === 0,
+                    text: '↑',
+                    onclick: () => {
+                      if (idx === 0) return;
+                      [draft[idx - 1], draft[idx]] = [draft[idx], draft[idx - 1]];
+                      renderDraftRows();
+                    }
+                  }),
+                  h('button', {
+                    type: 'button',
+                    class: 'icon-btn',
+                    title: 'Move down',
+                    disabled: idx === draft.length - 1,
+                    text: '↓',
+                    onclick: () => {
+                      if (idx >= draft.length - 1) return;
+                      [draft[idx + 1], draft[idx]] = [draft[idx], draft[idx + 1]];
+                      renderDraftRows();
+                    }
+                  }),
+                  h('button', {
+                    type: 'button',
+                    class: 'icon-btn',
+                    title: 'Remove service',
+                    text: '✕',
+                    onclick: () => {
+                      draft.splice(idx, 1);
+                      renderDraftRows();
+                    }
+                  })
+                )
+              ),
+              h('div', { class: 'wg-svc-cfg-line wg-svc-cfg-endpoint' },
+                schemeSel,
+                hostIn,
+                portIn,
+                pathIn
+              )
+            )
+          );
+        });
+      }
+
+      renderDraftRows();
+
       container.append(
         h('div', { class: 'form-group' },
-          h('label', { text: 'HTTP/HTTPS Services (one per line: Name | Port or URL)' }),
-          ta
+          h('label', { text: 'Refresh Interval' }),
+          refreshSelect
         ),
-        h('p', { class: 'status-text', text: 'Uses browser fetch (no-cors) to check HTTP/HTTPS servers. Non-HTTP TCP ports (e.g. Postgres 5432) cannot be probed directly by a browser.' })
+        h('div', { class: 'form-group' },
+          h('div', { class: 'wg-svc-cfg-head' },
+            h('label', { text: 'HTTP/HTTPS Services' }),
+            h('button', {
+              type: 'button',
+              class: 'btn btn-sm',
+              text: '+ Add Service',
+              onclick: () => {
+                draft.push({ id: uid('svc'), name: '', scheme: 'http', host: '', port: '', path: '' });
+                renderDraftRows();
+              }
+            })
+          ),
+          rowsWrap
+        ),
+        h('p', { class: 'status-text', text: 'Uses browser fetch (no-cors) to check HTTP/HTTPS servers. Leave Host blank for localhost. Non-HTTP TCP ports (e.g. Postgres 5432) cannot be probed directly by a browser.' })
       );
+
       return () => {
-        const parsed = ta.value
-          .split('\n')
-          .map(line => line.trim())
-          .filter(Boolean)
-          .map(line => {
-            const [left, right] = line.split('|').map(s => s.trim());
-            const url = normalizeServiceUrl(right || left);
+        const parsed = draft
+          .map(item => {
+            const { url } = buildServiceUrl({
+              scheme: item.scheme,
+              host: item.host,
+              port: item.port,
+              path: item.path
+            });
             if (!url) return null;
-            return { id: uid('svc'), name: right ? left : url.replace(/^https?:\/\//i, ''), url };
+            const portKey = String(item.port || '').trim();
+            const name = item.name.trim() || COMMON_PORT_NAMES[portKey] || url.replace(/^https?:\/\//i, '');
+            return { id: item.id || uid('svc'), name, url };
           })
           .filter(Boolean);
-        onSave({ services: parsed });
+        onSave({
+          services: parsed,
+          refreshSec: Number(refreshSelect.value)
+        });
       };
     }
   });

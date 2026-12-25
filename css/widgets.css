@@ -1307,18 +1307,128 @@ body.is-widget-resizing * {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 7px;
+}
+
+.wg-svc-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.wg-svc-actions .is-active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .wg-svc-hint {
   font-size: 0.72rem;
   color: var(--text-dim);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wg-svc-add-slot:not(:empty) {
+  margin-bottom: 8px;
+}
+
+.wg-svc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  width: 100%;
+}
+
+.wg-svc-form-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wg-svc-form-row .widget-inline-input {
+  min-width: 0;
+  width: 100%;
+  font-size: 0.76rem;
+  padding: 5px 7px;
+}
+
+.wg-svc-form-endpoint .wg-svc-in-host {
+  flex: 1;
+}
+
+.wg-svc-form-endpoint .wg-svc-in-port {
+  width: 64px;
+  flex: 0 0 64px;
+  font-family: var(--font-mono);
+}
+
+.wg-svc-colon {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.wg-svc-scheme-btn {
+  flex-shrink: 0;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.wg-svc-scheme-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.wg-svc-form-foot {
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wg-svc-form-foot .wg-svc-in-path {
+  flex: 1;
+  font-family: var(--font-mono);
+}
+
+.wg-svc-form-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .wg-svc-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.wg-svc-empty {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 10px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+}
+
+.wg-svc-item.is-editing {
+  display: block;
 }
 
 .wg-svc-row {
@@ -1357,11 +1467,109 @@ body.is-widget-resizing * {
   text-overflow: ellipsis;
 }
 
+.wg-svc-endpoint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  flex-shrink: 0;
+  max-width: 130px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .wg-svc-ms {
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--text-dim);
   flex-shrink: 0;
+}
+
+.wg-svc-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.wg-svc-item:hover .wg-svc-item-actions,
+.wg-svc-item:focus-within .wg-svc-item-actions {
+  opacity: 1;
+}
+
+/* Config modal structured list */
+.wg-svc-cfg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.wg-svc-cfg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.wg-svc-cfg-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.wg-svc-cfg-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wg-svc-cfg-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.wg-svc-cfg-btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.wg-svc-cfg-endpoint .wg-svc-cfg-scheme {
+  width: 78px;
+  flex: 0 0 78px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+}
+
+.wg-svc-cfg-endpoint .wg-svc-cfg-host {
+  flex: 1;
+  min-width: 0;
+}
+
+.wg-svc-cfg-endpoint .wg-svc-cfg-port {
+  width: 68px;
+  flex: 0 0 68px;
+  font-family: var(--font-mono);
+}
+
+.wg-svc-cfg-endpoint .wg-svc-cfg-path {
+  flex: 0.8;
+  min-width: 0;
+  font-family: var(--font-mono);
 }
 
 /* ---- Iframe Embed Widget ---- */
